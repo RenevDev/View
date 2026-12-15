@@ -1,4 +1,4 @@
-# WachtWijs (v1.0.0)
+# Wachtwijs (v1.0.0)
 
 WachtWijs is een narrowcasting / wachtkamerscherm-applicatie met een ingebouwde **Editor** en **Player**, gebouwd met React + Vite en gehost op **Cloudflare Workers** met **D1** (database) en **R2** (opslag voor presentaties).
 
