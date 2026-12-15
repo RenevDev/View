@@ -19,7 +19,7 @@ export const DEFAULT_PRESENTATION = {
       template: "title",
       duration: 20,
       title: "Wachtwijs",
-      subtitle: "v0.5 • Beta 5",
+      subtitle: "v1.0.0 • GitHub editie",
       link: "",
     },
   ],

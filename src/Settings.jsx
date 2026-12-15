@@ -158,20 +158,6 @@ export function SettingsSidebar({
           </span>
         </button>
 
-        <button
-          type="button"
-          className={`m3-sidebar-card ${activeTab === "updates" ? "active" : ""}`}
-          onClick={() => onSelectTab("updates")}
-        >
-          <span className="m3-sidebar-icon badge-green" aria-hidden="true">
-            <span className="material-symbols-rounded">update</span>
-          </span>
-          <span className="m3-sidebar-text">
-            <span className="m3-sidebar-title">Updates</span>
-            <span className="m3-sidebar-subtitle">Offline &amp; nieuwe versies</span>
-          </span>
-        </button>
-
         {typeof window !== "undefined" && Boolean(window.__TAURI__) && (
           <>
         <button
@@ -860,70 +846,31 @@ export function SettingsContent({
                 <div className="m3-row">
                   <div className="m3-row-text">
                     <span className="m3-row-title">Editie</span>
-                    <span className="m3-row-subtitle">
-                      {isTauriEnv() ? "WachtWijs Desktop (Tauri)" : "WachtWijs Online"}
-                    </span>
+                    <span className="m3-row-subtitle">Wachtwijs Online</span>
                   </div>
                 </div>
                 <div className="m3-row">
                   <div className="m3-row-text">
                     <span className="m3-row-title">Domein</span>
                     <span className="m3-row-subtitle">
-                      {isTauriEnv()
-                        ? "Lokaal (Tauri)"
-                        : typeof window !== "undefined"
-                          ? window.location.hostname || "Onbekend"
-                          : "Onbekend"}
-                    </span>
-                  </div>
-                </div>
-                <div className="m3-row">
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">Offline gedownload</span>
-                    <span className="m3-row-subtitle">
-                      {offlineState.buildId
-                        ? `Ja (${offlineState.buildId})`
-                        : "Nee"}
-                    </span>
-                  </div>
-                </div>
-                <div className="m3-row">
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">Verbinding</span>
-                    <span className="m3-row-subtitle">
-                      {typeof navigator !== "undefined" && navigator.onLine === false
-                        ? "Offline"
-                        : "Online"}
+                      {typeof window !== "undefined"
+                        ? window.location.hostname || "Onbekend"
+                        : "Onbekend"}
                     </span>
                   </div>
                 </div>
                 <div className="m3-row">
                   <div className="m3-row-text">
                     <span className="m3-row-title">Versie</span>
-                    <span className="m3-row-subtitle">{APP_VERSION}</span>
+                    <span className="m3-row-subtitle">1.0.0</span>
                   </div>
                 </div>
                 <div className="m3-row">
                   <div className="m3-row-text">
                     <span className="m3-row-title">Auteurs</span>
                     <span className="m3-row-subtitle">
-                      Arjen van der Perk, Rachel Lijst en Sjoerd van Dorsser
+                      Renev., Rochel &amp; Warden
                     </span>
-                  </div>
-                </div>
-                <div className="m3-row">
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">Contact</span>
-                    <span className="m3-row-subtitle">info@renev.nl</span>
-                  </div>
-                  <div className="m3-row-End">
-                    <a
-                      href="mailto:info@renev.nl"
-                      className="weather-test-chip active"
-                      style={{ textDecoration: "none" }}
-                    >
-                      Mailen
-                    </a>
                   </div>
                 </div>
               </div>

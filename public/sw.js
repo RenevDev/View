@@ -1,11 +1,22 @@
-const CACHE_PREFIX = "wachtwijs-offline-";
+const CACHE_NAME = "wachtwijs-player-v1";
+const PRECACHE_URLS = ["/", "/index.html", "/assets/app.js", "/assets/app.css", "/favicon.svg"];
 
-self.addEventListener("install", () => {
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
+  );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (event) => {
@@ -14,28 +25,26 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  if (
-    url.pathname === "/version.json" ||
-    url.pathname.startsWith("/api/") ||
-    url.searchParams.has("t") ||
-    req.cache === "no-store"
-  ) {
-    return;
-  }
+  if (url.pathname.startsWith("/api/")) return;
 
   event.respondWith(
     (async () => {
-      const keys = await caches.keys();
-      const offlineKey = keys.find((k) => k.startsWith(CACHE_PREFIX));
-      if (offlineKey) {
-        const cache = await caches.open(offlineKey);
-        const cached =
+      try {
+        const res = await fetch(req);
+        if (res && res.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(req, res.clone()).catch(() => {});
+        }
+        return res;
+      } catch {
+        const cache = await caches.open(CACHE_NAME);
+        return (
+          (await cache.match(req)) ||
           (await cache.match(url.pathname)) ||
-          (url.pathname === "/" ? await cache.match("/index.html") : null);
-        if (cached) return cached;
+          (await cache.match("/index.html")) ||
+          (await cache.match("/"))
+        );
       }
-      return fetch(req);
     })()
   );
 });
