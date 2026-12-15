@@ -1820,7 +1820,19 @@ function App() {
           />
           {editorHost ? (
             <>
-              <div className="toolbar-status-group" />
+              <div className="toolbar-status-group">
+                <button
+                  type="button"
+                  className="toolbar-btn"
+                  title="Uitloggen"
+                  aria-label="Uitloggen"
+                  onClick={() => void handleEditorLogout()}
+                >
+                  <span className="material-symbols-rounded" aria-hidden="true">
+                    logout
+                  </span>
+                </button>
+              </div>
               <div className="toolbar-group">
                 {updateInfo?.configured && updateInfo?.updateAvailable && (
                   <button
@@ -1897,17 +1909,6 @@ function App() {
                 >
                   <span className="material-symbols-rounded" aria-hidden="true">
                     upload_file
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="toolbar-btn"
-                  title="Uitloggen"
-                  aria-label="Uitloggen"
-                  onClick={() => void handleEditorLogout()}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    logout
                   </span>
                 </button>
                 <button
