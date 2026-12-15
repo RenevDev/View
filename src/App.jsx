@@ -1447,7 +1447,7 @@ function App() {
             setAutoUpdateFading(false);
             setAutoUpdateStatus("Update gevonden, downloaden...");
             await downloadOfflineBundle((msg) => setAutoUpdateStatus(msg));
-            setAutoUpdateStatus("Update geÃ¯nstalleerd, opnieuw starten...");
+            setAutoUpdateStatus("Update geÃƒÂ¯nstalleerd, opnieuw starten...");
             setAutoUpdateFading(true);
             await new Promise((resolve) => setTimeout(resolve, 700));
             window.location.reload();
@@ -2113,23 +2113,6 @@ function App() {
           </aside>
         )}
 
-        {activePage === "installers-app" && (
-          <InstallersSidebar activeOs={activeInstallersOs} onSelectOs={setActiveInstallersOs} />
-        )}
-
-        {editorHost && activePage === "devices-app" && (
-          <DevicesSidebar
-            device={editorDevices.find((d) => d.id === selectedDeviceId) || editorDevices[0] || null}
-            activeTab={activeDeviceTab}
-            onSelectTab={setActiveDeviceTab}
-            pairNameInput={pairNameInput}
-            setPairNameInput={setPairNameInput}
-            pairCodeInput={pairCodeInput}
-            setPairCodeInput={setPairCodeInput}
-            onPairScreen={handlePairScreen}
-          />
-        )}
-
         {activePage === "team-app" && (
           <TeamSidebar
             members={teamMembers}
@@ -2189,36 +2172,6 @@ function App() {
                 <div className="main-column">
                   <div className="content-row">
                     <main className="content-box">
-                      {editorHost && activePage === "devices-app" && (
-                        <DevicesContent
-                          device={editorDevices.find((d) => d.id === selectedDeviceId) || editorDevices[0] || null}
-                          activeTab={activeDeviceTab}
-                          onUnpairDevice={async (devId) => {
-                            if (!editorToken) return;
-                            await apiFetch(`/api/editor/devices/${devId}`, {
-                              method: "DELETE",
-                              headers: { authorization: `Bearer ${editorToken}` },
-                            });
-                            const next = editorDevices.filter((d) => d.id !== devId);
-                            setEditorDevices(next);
-                            if (selectedDeviceId === devId) {
-                              setSelectedDeviceId(next[0]?.id || "");
-                            }
-                          }}
-                          onRefreshDevices={async () => {
-                            if (!editorToken) return;
-                            const devs = await apiFetch("/api/editor/devices", {
-                              headers: { authorization: `Bearer ${editorToken}` },
-                            });
-                            setEditorDevices(devs.devices || []);
-                          }}
-                          onForceReload={() => {
-                            savePresentation({ ...presentation, forceReloadAt: Date.now() });
-                          }}
-                          editorToken={editorToken}
-                          apiFetch={apiFetch}
-                        />
-                      )}
 
                       {activePage === "settings" && (
                         <SettingsContent
@@ -2678,19 +2631,6 @@ function App() {
                         </div>
                       )}
 
-                      {editorHost && activePage === "devices-app" && (
-                        <DevicesSidebar
-                          device={editorDevices.find((d) => d.id === selectedDeviceId) || editorDevices[0] || null}
-                          activeTab={activeDeviceTab}
-                          onSelectTab={setActiveDeviceTab}
-                          pairNameInput={pairNameInput}
-                          setPairNameInput={setPairNameInput}
-                          pairCodeInput={pairCodeInput}
-                          setPairCodeInput={setPairCodeInput}
-                          onPairScreen={handlePairScreen}
-                        />
-                      )}
-
                       {activePage === "team-app" && (
                         <TeamContent
                           member={teamMembers.find((m) => m.id === selectedTeamMemberId) || teamMembers[0] || null}
@@ -2790,10 +2730,6 @@ function App() {
                             </div>
                           </div>
                         </div>
-                      )}
-
-                      {activePage === "installers-app" && (
-                        <InstallersContent activeOs={activeInstallersOs} />
                       )}
 
                       {activePage === "home" && (
