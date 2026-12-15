@@ -188,7 +188,7 @@ export function SettingsSidebar({
           </span>
           <span className="m3-sidebar-text">
             <span className="m3-sidebar-title">Over Wachtwijs</span>
-            <span className="m3-sidebar-subtitle">WachtWijs v{APP_VERSION}</span>
+            <span className="m3-sidebar-subtitle">v1.0.0</span>
           </span>
         </button>
       </div>
@@ -833,27 +833,58 @@ export function SettingsContent({
             <div className="m3-section">
               <span className="m3-section-title">Prestaties (Raspberry Pi OS)</span>
               <div className="m3-group">
-                <label className="m3-row" style={{ cursor: "pointer" }}>
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">Geoptimaliseerde modus</span>
-                    <span className="m3-row-subtitle">
-                      Schakelt alle animaties, overgangen, blur-effecten en zware wijzerplaten uit voor maximale snelheid.
-                    </span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(perfSettings.lowEffects || perfSettings.reduceAnimations)}
-                    onChange={(e) => {
-                      const enabled = e.target.checked;
-                      onChangePerfSettings?.({
-                        reduceAnimations: enabled,
-                        lowEffects: enabled,
-                        disableSlideTransitions: enabled,
-                        skipBootAnimation: enabled,
-                      });
-                    }}
-                  />
-                </label>
+                {(() => {
+                  const optEnabled = Boolean(perfSettings.lowEffects || perfSettings.reduceAnimations);
+                  const toggleOpt = () => {
+                    const enabled = !optEnabled;
+                    onChangePerfSettings?.({
+                      reduceAnimations: enabled,
+                      lowEffects: enabled,
+                      disableSlideTransitions: enabled,
+                      skipBootAnimation: enabled,
+                    });
+                  };
+                  return (
+                    <div
+                      className="m3-row"
+                      role="switch"
+                      tabIndex={0}
+                      aria-checked={optEnabled}
+                      onClick={toggleOpt}
+                      onKeyDown={(e) => {
+                        if (e.key === " " || e.key === "Enter") {
+                          e.preventDefault();
+                          toggleOpt();
+                        }
+                      }}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <div className="m3-row-text">
+                        <span className="m3-row-title">Geoptimaliseerde modus</span>
+                        <span className="m3-row-subtitle">
+                          Schakelt alle animaties, overgangen, blur-effecten en zware wijzerplaten uit voor maximale snelheid.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className={`m3-switch ${optEnabled ? "checked" : ""}`}
+                        aria-label="Geoptimaliseerde modus"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleOpt();
+                        }}
+                      >
+                        <span className="m3-switch-track">
+                          <span className="m3-switch-thumb">
+                            <span className="material-symbols-rounded" aria-hidden="true">
+                              {optEnabled ? "check" : "close"}
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -873,7 +904,7 @@ export function SettingsContent({
                 <div className="m3-row">
                   <div className="m3-row-text">
                     <span className="m3-row-title">Editie</span>
-                    <span className="m3-row-subtitle">Wachtwijs Online</span>
+                    <span className="m3-row-subtitle">Wachtwijs GitHub</span>
                   </div>
                 </div>
                 <div className="m3-row">
