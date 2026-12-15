@@ -19,6 +19,26 @@ const JSON_HEADERS = {
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 
+let schemaEnsured = false;
+async function ensureSchema(env: Env): Promise<void> {
+  if (schemaEnsured) return;
+  await env.wachtwijs_db.batch([
+    env.wachtwijs_db.prepare(
+      "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL)"
+    ),
+    env.wachtwijs_db.prepare(
+      "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+    ),
+    env.wachtwijs_db.prepare(
+      "CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)"
+    ),
+    env.wachtwijs_db.prepare(
+      "CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)"
+    ),
+  ]);
+  schemaEnsured = true;
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
@@ -255,6 +275,7 @@ export default {
 
     if (path.startsWith("/api/")) {
       try {
+        await ensureSchema(env);
         if (path === "/api/image-proxy" && request.method === "GET") {
           const target = (url.searchParams.get("url") || "").trim();
           if (!target.startsWith("https://")) {
@@ -519,6 +540,7 @@ export default {
 
   async scheduled(_event: ScheduledEvent, env: Env): Promise<void> {
     try {
+      await ensureSchema(env);
       const status = await checkForkUpdateStatus(env);
       if (status.configured && status.updateAvailable) {
         await syncForkWithUpstream(env);
