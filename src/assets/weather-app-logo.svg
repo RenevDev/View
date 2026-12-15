@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="sunOuter" x1="160" y1="56" x2="310" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE600" />
+      <stop offset="45%" stop-color="#FFB800" />
+      <stop offset="78%" stop-color="#FF8A4C" />
+      <stop offset="100%" stop-color="#F48FB1" />
+    </linearGradient>
+    <linearGradient id="sunMid" x1="180" y1="115" x2="300" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF176" />
+      <stop offset="58%" stop-color="#FFD54F" />
+      <stop offset="100%" stop-color="#FFAB91" />
+    </linearGradient>
+    <linearGradient id="sunCore" x1="200" y1="170" x2="280" y2="335" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF9C4" />
+      <stop offset="100%" stop-color="#FFE082" />
+    </linearGradient>
+    <linearGradient id="cloudGrad" x1="250" y1="205" x2="450" y2="375" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#F2F8FF" />
+      <stop offset="100%" stop-color="#D6E9FF" />
+    </linearGradient>
+    <filter id="cloudShadow" x="-15%" y="-15%" width="135%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#B45309" flood-opacity="0.22" />
+    </filter>
+  </defs>
+
+  <!-- Golvende 10-puntige zon zonder vierkant achtergrondkader -->
+  <path
+    d="M 211.6 78.9
+       Q 236.0 56.0 260.4 78.9
+       Q 284.8 101.7 318.0 97.6
+       Q 351.2 93.4 357.5 126.3
+       Q 363.8 159.1 393.1 175.3
+       Q 422.4 191.4 408.2 221.7
+       Q 394.0 252.0 408.2 282.3
+       Q 422.4 312.6 393.1 328.8
+       Q 363.8 344.9 357.5 377.8
+       Q 351.2 410.6 318.0 406.5
+       Q 284.8 402.3 260.4 425.2
+       Q 236.0 448.0 211.6 425.2
+       Q 187.2 402.3 154.0 406.5
+       Q 120.8 410.6 114.5 377.8
+       Q 108.2 344.9 78.9 328.8
+       Q 49.6 312.6 63.8 282.3
+       Q 78.0 252.0 63.8 221.7
+       Q 49.6 191.4 78.9 175.3
+       Q 108.2 159.1 114.5 126.3
+       Q 120.8 93.4 154.0 97.6
+       Q 187.2 101.7 211.6 78.9 Z"
+    fill="url(#sunOuter)"
+  />
+
+  <!-- Concentrische binnenringen (zoals Android 17 Instellingen & Google Weer) -->
+  <circle cx="236" cy="252" r="134" fill="url(#sunMid)" opacity="0.88" />
+  <circle cx="236" cy="252" r="82" fill="url(#sunCore)" opacity="0.92" />
+
+  <!-- Zachte bolle wolk rechtsonder -->
+  <path
+    filter="url(#cloudShadow)"
+    d="M 278 364
+       H 404
+       C 440 364 468 336 468 300
+       C 468 267 443 240 411 237
+       C 400 205 370 183 335 183
+       C 293 183 259 215 256 257
+       C 233 261 216 281 216 306
+       C 216 338 242 364 278 364 Z"
+    fill="url(#cloudGrad)"
+  />
+</svg>

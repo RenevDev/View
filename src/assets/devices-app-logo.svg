@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="wwPlayerBg" x1="56" y1="64" x2="456" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="52%" stop-color="#7C3AED" />
+      <stop offset="100%" stop-color="#6D28D9" />
+    </linearGradient>
+  </defs>
+
+  <g transform="rotate(9 256 256)">
+    <rect x="56" y="84" width="400" height="344" rx="88" fill="#C4B5FD" opacity="0.65" />
+  </g>
+
+  <rect x="44" y="88" width="424" height="336" rx="84" fill="url(#wwPlayerBg)" />
+
+  <path d="M214 184c0-14 15-22 27-15l124 72c12 7 12 23 0 30l-124 72c-12 7-27-1-27-15V184Z" fill="#EDE9FE" />
+</svg>

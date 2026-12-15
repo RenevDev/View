@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="wwThemeGrad" x1="64" y1="64" x2="448" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B5CF6" />
+      <stop offset="52%" stop-color="#D946EF" />
+      <stop offset="100%" stop-color="#F43F5E" />
+    </linearGradient>
+    <radialGradient id="wwThemeGlow" cx="30%" cy="28%" r="58%">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#D946EF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <circle cx="256" cy="256" r="204" fill="url(#wwThemeGrad)" />
+  <circle cx="256" cy="256" r="204" fill="url(#wwThemeGlow)" />
+
+  <circle cx="196" cy="204" r="30" fill="#FFFFFF" />
+  <circle cx="316" cy="204" r="30" fill="#FFFFFF" />
+  <circle cx="256" cy="316" r="30" fill="#FFFFFF" />
+</svg>

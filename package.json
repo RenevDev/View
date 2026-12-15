@@ -1,0 +1,27 @@
+{
+  "name": "wachtwijs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && wrangler deploy --minify",
+    "worker:dev": "npm run build && wrangler dev",
+    "db:init": "wrangler d1 execute wachtwijs-db --remote --file=./schema.sql",
+    "db:init:local": "wrangler d1 execute wachtwijs-db --local --file=./schema.sql"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250401.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.0",
+    "vite": "^6.0.0",
+    "wrangler": "^4.0.0"
+  }
+}

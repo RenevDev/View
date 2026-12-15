@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="wwDiscGrad" x1="64" y1="64" x2="448" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="50%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <radialGradient id="wwDiscGlow" cx="30%" cy="28%" r="55%">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <circle cx="256" cy="256" r="204" fill="url(#wwDiscGrad)" />
+  <circle cx="256" cy="256" r="204" fill="url(#wwDiscGlow)" />
+
+  <circle cx="256" cy="256" r="62" fill="#FFFFFF" />
+  <circle cx="156" cy="356" r="18" fill="#FFFFFF" opacity="0.92" />
+</svg>
