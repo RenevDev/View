@@ -2074,25 +2074,6 @@ function App() {
                 <span className="app-open-indicator" aria-hidden="true" />
               </div>
 
-              {editorHost && (
-                <div className={`app-dock-item ${activePage === "devices-app" ? "is-open" : ""}`}>
-                  <button
-                    type="button"
-                    className="toolbar-btn settings-logo-btn"
-                    title="Player"
-                    aria-label="Player"
-                    onClick={() => setActivePage((prev) => (prev === "devices-app" ? "home" : "devices-app"))}
-                  >
-                    <img
-                      src={devicesAppLogo}
-                      alt="Player"
-                      className="settings-logo-img"
-                    />
-                  </button>
-                  <span className="app-open-indicator" aria-hidden="true" />
-                </div>
-              )}
-
               <div className={`app-dock-item ${activePage === "team-app" ? "is-open" : ""}`}>
                 <button
                   type="button"
