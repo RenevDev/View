@@ -70,12 +70,6 @@ export function saveDisplaySchedule(next) {
 
 const FONT_OPTIONS = [
   {
-    id: "combined",
-    title: "Fraunces & Google Sans Flex",
-    description: "Fraunces voor koppen en Google Sans Flex voor alle overige tekst.",
-    sampleFont: "var(--font-serif)",
-  },
-  {
     id: "sans",
     title: "Google Sans Flex",
     description: "Modern en strak schreefloos lettertype voor de hele applicatie.",
@@ -86,12 +80,6 @@ const FONT_OPTIONS = [
     title: "DM Sans",
     description: "Helder geometrisch schreefloos lettertype voor de hele applicatie.",
     sampleFont: "var(--font-dm-sans)",
-  },
-  {
-    id: "serif",
-    title: "Fraunces",
-    description: "Karakteristiek schreeflettertype voor de hele applicatie.",
-    sampleFont: "var(--font-serif)",
   },
 ];
 
@@ -749,47 +737,86 @@ export function SettingsContent({
             <div className="m3-section">
               <span className="m3-section-title">Locatie &amp; eenheid</span>
               <div className="m3-group">
-                <div className="m3-row">
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">Stad</span>
-                  </div>
+                <div className="m3-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+                  <span className="m3-row-title">Stad</span>
                   <input
                     type="text"
-                    className="editor-input"
-                    style={{ maxWidth: "220px" }}
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      background: "transparent",
+                      color: "inherit",
+                      border: "none",
+                      padding: "4px 0",
+                      fontFamily: "inherit",
+                      fontSize: 15,
+                      outline: "none",
+                    }}
                     value={weatherCity}
                     onChange={(e) => onChangeWeatherCity?.(e.target.value)}
                     placeholder="Bijv. Amsterdam"
                   />
                 </div>
 
-                <div className="m3-row">
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">Land</span>
-                  </div>
+                <div className="m3-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+                  <span className="m3-row-title">Land</span>
                   <input
                     type="text"
-                    className="editor-input"
-                    style={{ maxWidth: "220px" }}
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      background: "transparent",
+                      color: "inherit",
+                      border: "none",
+                      padding: "4px 0",
+                      fontFamily: "inherit",
+                      fontSize: 15,
+                      outline: "none",
+                    }}
                     value={weatherCountry}
                     onChange={(e) => onChangeWeatherCountry?.(e.target.value)}
                     placeholder="Bijv. Nederland"
                   />
                 </div>
 
-                <label className="m3-row" style={{ cursor: "pointer" }}>
+                <div
+                  className="m3-row"
+                  role="switch"
+                  tabIndex={0}
+                  aria-checked={Boolean(weatherUseFahrenheit)}
+                  onClick={() => onToggleWeatherFahrenheit?.()}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault();
+                      onToggleWeatherFahrenheit?.();
+                    }
+                  }}
+                  style={{ cursor: "pointer" }}
+                >
                   <div className="m3-row-text">
                     <span className="m3-row-title">Temperatuur in Fahrenheit (°F)</span>
                     <span className="m3-row-subtitle">
                       Standaard wordt Celsius (°C) gebruikt.
                     </span>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(weatherUseFahrenheit)}
-                    onChange={() => onToggleWeatherFahrenheit?.()}
-                  />
-                </label>
+                  <button
+                    type="button"
+                    className={`m3-switch ${weatherUseFahrenheit ? "checked" : ""}`}
+                    aria-label="Temperatuur in Fahrenheit"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleWeatherFahrenheit?.();
+                    }}
+                  >
+                    <span className="m3-switch-track">
+                      <span className="m3-switch-thumb">
+                        <span className="material-symbols-rounded" aria-hidden="true">
+                          {weatherUseFahrenheit ? "check" : "close"}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

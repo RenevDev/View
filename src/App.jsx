@@ -1902,6 +1902,17 @@ function App() {
                 <button
                   type="button"
                   className="toolbar-btn"
+                  title="Uitloggen"
+                  aria-label="Uitloggen"
+                  onClick={() => void handleEditorLogout()}
+                >
+                  <span className="material-symbols-rounded" aria-hidden="true">
+                    logout
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="toolbar-btn"
                   title=".ww exporteren"
                   aria-label=".ww exporteren"
                   onClick={handleExportWW}
