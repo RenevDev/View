@@ -222,6 +222,28 @@ async function syncForkWithUpstream(env: Env) {
   if (!owner || !repo || !token) {
     return { ok: false, status: 400, error: "GitHub-configuratie ontbreekt." };
   }
+
+  const dispatchRes = await fetch(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/sync-upstream.yml/dispatches`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+        "user-agent": "WachtWijs-Updater",
+      },
+      body: JSON.stringify({ ref: "main" }),
+    }
+  );
+  if (dispatchRes.ok) {
+    return {
+      ok: true,
+      status: 200,
+      message: "Update-workflow gestart! Cloudflare Workers rolt de update over ~1 minuut uit.",
+    };
+  }
+
   const res = await fetch(
     `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/merge-upstream`,
     {
