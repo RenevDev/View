@@ -180,6 +180,20 @@ export function SettingsSidebar({
 
         <button
           type="button"
+          className={`m3-sidebar-card ${activeTab === "domein" ? "active" : ""}`}
+          onClick={() => onSelectTab("domein")}
+        >
+          <span className="m3-sidebar-icon badge-blue" aria-hidden="true">
+            <span className="material-symbols-rounded">language</span>
+          </span>
+          <span className="m3-sidebar-text">
+            <span className="m3-sidebar-title">Domein</span>
+            <span className="m3-sidebar-subtitle">Editor, Player &amp; QR</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
           className={`m3-sidebar-card ${activeTab === "over" ? "active" : ""}`}
           onClick={() => onSelectTab("over")}
         >
@@ -217,8 +231,29 @@ export function SettingsContent({
   onChangeIntervalSeconds,
   disableSlideTimer = false,
   onToggleDisableSlideTimer,
+  configuredEditorDomain = "",
+  configuredPlayerDomain = "",
+  configuredQrDomain = "",
+  onSaveDomains,
 }) {
   const [sysStats, setSysStats] = useState(null);
+  const [domEditor, setDomEditor] = useState(configuredEditorDomain);
+  const [domPlayer, setDomPlayer] = useState(configuredPlayerDomain);
+  const [domQr, setDomQr] = useState(configuredQrDomain);
+  const [domBusy, setDomBusy] = useState(false);
+  const [domStatus, setDomStatus] = useState("");
+
+  useEffect(() => {
+    setDomEditor(configuredEditorDomain || "");
+  }, [configuredEditorDomain]);
+
+  useEffect(() => {
+    setDomPlayer(configuredPlayerDomain || "");
+  }, [configuredPlayerDomain]);
+
+  useEffect(() => {
+    setDomQr(configuredQrDomain || "");
+  }, [configuredQrDomain]);
 
   useEffect(() => {
     if (activeTab !== "monitor") return;
@@ -887,6 +922,114 @@ export function SettingsContent({
                 })()}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "domein" && (
+        <div className="editor-panel">
+          <div className="editor-header">
+            <h2>Domein</h2>
+          </div>
+
+          <div className="m3-settings-list">
+            <div className="m3-section">
+              <span className="m3-section-title">Aangepaste domeinen</span>
+              <div className="m3-group">
+                <div className="m3-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+                  <span className="m3-row-title">Editor domein</span>
+                  <input
+                    type="text"
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      background: "transparent",
+                      color: "inherit",
+                      border: "none",
+                      padding: "4px 0",
+                      fontFamily: "inherit",
+                      fontSize: 15,
+                      outline: "none",
+                    }}
+                    value={domEditor}
+                    onChange={(e) => setDomEditor(e.target.value)}
+                    placeholder="bijv. editor.jouwdomein.nl"
+                  />
+                </div>
+                <div className="m3-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+                  <span className="m3-row-title">Player domein</span>
+                  <input
+                    type="text"
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      background: "transparent",
+                      color: "inherit",
+                      border: "none",
+                      padding: "4px 0",
+                      fontFamily: "inherit",
+                      fontSize: 15,
+                      outline: "none",
+                    }}
+                    value={domPlayer}
+                    onChange={(e) => setDomPlayer(e.target.value)}
+                    placeholder="bijv. player.jouwdomein.nl"
+                  />
+                </div>
+                <div className="m3-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+                  <span className="m3-row-title">QR domein</span>
+                  <input
+                    type="text"
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      background: "transparent",
+                      color: "inherit",
+                      border: "none",
+                      padding: "4px 0",
+                      fontFamily: "inherit",
+                      fontSize: 15,
+                      outline: "none",
+                    }}
+                    value={domQr}
+                    onChange={(e) => setDomQr(e.target.value)}
+                    placeholder="bijv. qr.jouwdomein.nl"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {onSaveDomains && (
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <button
+                  type="button"
+                  className="weather-test-chip active"
+                  disabled={domBusy}
+                  style={{ fontFamily: "inherit", padding: "8px 18px", fontWeight: 600 }}
+                  onClick={async () => {
+                    setDomBusy(true);
+                    setDomStatus("");
+                    try {
+                      await onSaveDomains({
+                        editorDomain: domEditor,
+                        playerDomain: domPlayer,
+                        qrDomain: domQr,
+                      });
+                      setDomStatus("Opgeslagen!");
+                    } catch (err) {
+                      setDomStatus(err?.message || "Opslaan mislukt");
+                    } finally {
+                      setDomBusy(false);
+                    }
+                  }}
+                >
+                  {domBusy ? "Opslaan..." : "Opslaan"}
+                </button>
+                {domStatus && (
+                  <span style={{ fontSize: 13, opacity: 0.8 }}>{domStatus}</span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

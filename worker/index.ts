@@ -549,6 +549,44 @@ export default {
             pixabayEnabled: Boolean((env.PIXABAY_API_KEY || "").trim()),
             editorDomain: cfg.editorDomain || "",
             playerDomain: cfg.playerDomain || "",
+            qrDomain: cfg.qrDomain || "",
+          });
+        }
+
+        if (path === "/api/editor/domains" && request.method === "PUT") {
+          const user = await getSessionUser(request, env);
+          if (!user) return json({ error: "Niet ingelogd" }, 401);
+          const body = (await request.json()) as {
+            editorDomain?: string;
+            playerDomain?: string;
+            qrDomain?: string;
+          };
+          const clean = (v?: string) =>
+            (v || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+          const pairs: Array<[string, string]> = [
+            ["editorDomain", clean(body.editorDomain)],
+            ["playerDomain", clean(body.playerDomain)],
+            ["qrDomain", clean(body.qrDomain)],
+          ];
+          await ensureAppConfigTable(env);
+          const now = Date.now();
+          for (const [k, v] of pairs) {
+            if (v) {
+              await env.wachtwijs_db
+                .prepare(
+                  "INSERT INTO app_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+                )
+                .bind(k, v, now)
+                .run();
+            } else {
+              await env.wachtwijs_db.prepare("DELETE FROM app_config WHERE key = ?").bind(k).run();
+            }
+          }
+          return json({
+            ok: true,
+            editorDomain: pairs[0][1],
+            playerDomain: pairs[1][1],
+            qrDomain: pairs[2][1],
           });
         }
 

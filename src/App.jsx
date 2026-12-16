@@ -1153,6 +1153,8 @@ function App() {
   const [autoUpdateStatus, setAutoUpdateStatus] = useState("");
   const [autoUpdateFading, setAutoUpdateFading] = useState(false);
   const [configuredEditorDomain, setConfiguredEditorDomain] = useState("");
+  const [configuredPlayerDomain, setConfiguredPlayerDomain] = useState("");
+  const [configuredQrDomain, setConfiguredQrDomain] = useState("");
   const editorHost =
     isEditorHost() ||
     (Boolean(configuredEditorDomain) &&
@@ -1325,14 +1327,15 @@ function App() {
     };
   }, [editorHost]);
 
-  // Haal geconfigureerd editor-domein op via /api/version
+  // Haal geconfigureerde domeinen op via /api/version
   useEffect(() => {
     let cancelled = false;
     apiFetch("/api/version")
       .then((res) => {
-        if (!cancelled && res?.editorDomain) {
-          setConfiguredEditorDomain(String(res.editorDomain).toLowerCase());
-        }
+        if (cancelled) return;
+        if (res?.editorDomain) setConfiguredEditorDomain(String(res.editorDomain).toLowerCase());
+        if (res?.playerDomain) setConfiguredPlayerDomain(String(res.playerDomain).toLowerCase());
+        if (res?.qrDomain) setConfiguredQrDomain(String(res.qrDomain).toLowerCase());
       })
       .catch(() => {});
     return () => {
@@ -1749,8 +1752,11 @@ function App() {
   const isQrHost =
     typeof window !== "undefined" &&
     (window.location.hostname.startsWith("qr.") ||
+      window.location.hostname.startsWith("qr-") ||
       window.location.pathname === "/qr" ||
-      window.location.pathname.startsWith("/qr/"));
+      window.location.pathname.startsWith("/qr/") ||
+      (Boolean(configuredQrDomain) &&
+        window.location.hostname.toLowerCase() === configuredQrDomain.toLowerCase()));
   if (isQrHost) {
     return <QrLandingPage fontMode={fontMode} />;
   }
@@ -2205,6 +2211,19 @@ function App() {
                       {activePage === "settings" && (
                         <SettingsContent
                           activeTab={activeSettingsTab}
+                          configuredEditorDomain={configuredEditorDomain}
+                          configuredPlayerDomain={configuredPlayerDomain}
+                          configuredQrDomain={configuredQrDomain}
+                          onSaveDomains={async ({ editorDomain, playerDomain, qrDomain }) => {
+                            const res = await apiFetch("/api/editor/domains", {
+                              method: "PUT",
+                              headers: { authorization: `Bearer ${editorToken}` },
+                              body: JSON.stringify({ editorDomain, playerDomain, qrDomain }),
+                            });
+                            setConfiguredEditorDomain(String(res?.editorDomain || "").toLowerCase());
+                            setConfiguredPlayerDomain(String(res?.playerDomain || "").toLowerCase());
+                            setConfiguredQrDomain(String(res?.qrDomain || "").toLowerCase());
+                          }}
                           fontMode={fontMode}
                           onChangeFontMode={handleChangeFontMode}
                           perfSettings={perfSettings}
