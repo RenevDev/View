@@ -16,13 +16,13 @@
   "d1_databases": [
     {
       "binding": "wachtwijs_db",
-      "database_name": "wachtwijs-db"
+      "database_name": "wachtwijs-github-db"
     }
   ],
   "r2_buckets": [
     {
       "binding": "wachtwijs_media",
-      "bucket_name": "wachtwijs-media"
+      "bucket_name": "wachtwijs-github-media"
     }
   ],
   "triggers": {

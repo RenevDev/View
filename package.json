@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy --minify",
     "worker:dev": "npm run build && wrangler dev",
-    "db:init": "wrangler d1 execute wachtwijs-db --remote --file=./schema.sql",
-    "db:init:local": "wrangler d1 execute wachtwijs-db --local --file=./schema.sql"
+    "db:init": "wrangler d1 execute wachtwijs-github-db --remote --file=./schema.sql",
+    "db:init:local": "wrangler d1 execute wachtwijs-github-db --local --file=./schema.sql"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
