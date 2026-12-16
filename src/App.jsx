@@ -1152,6 +1152,7 @@ function App() {
   const [autoUpdating, setAutoUpdating] = useState(false);
   const [autoUpdateStatus, setAutoUpdateStatus] = useState("");
   const [autoUpdateFading, setAutoUpdateFading] = useState(false);
+  const [configuredEditorDomain, setConfiguredEditorDomain] = useState("");
   const editorHost =
     isEditorHost() ||
     (Boolean(configuredEditorDomain) &&
@@ -1229,7 +1230,6 @@ function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [setupEditorDomain, setSetupEditorDomain] = useState("");
   const [setupPlayerDomain, setSetupPlayerDomain] = useState("");
-  const [configuredEditorDomain, setConfiguredEditorDomain] = useState("");
   const [githubOwner, setGithubOwner] = useState("");
   const [githubRepo, setGithubRepo] = useState("");
   const [githubToken, setGithubToken] = useState("");
