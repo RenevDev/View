@@ -1152,7 +1152,11 @@ function App() {
   const [autoUpdating, setAutoUpdating] = useState(false);
   const [autoUpdateStatus, setAutoUpdateStatus] = useState("");
   const [autoUpdateFading, setAutoUpdateFading] = useState(false);
-  const editorHost = isEditorHost();
+  const editorHost =
+    isEditorHost() ||
+    (Boolean(configuredEditorDomain) &&
+      typeof window !== "undefined" &&
+      window.location.hostname.toLowerCase() === configuredEditorDomain.toLowerCase());
   const [directPlayerToken] = useState(
     () =>
       (typeof window !== "undefined"
@@ -1223,6 +1227,9 @@ function App() {
   const [authPasswordConfirm, setAuthPasswordConfirm] = useState("");
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [setupEditorDomain, setSetupEditorDomain] = useState("");
+  const [setupPlayerDomain, setSetupPlayerDomain] = useState("");
+  const [configuredEditorDomain, setConfiguredEditorDomain] = useState("");
   const [githubOwner, setGithubOwner] = useState("");
   const [githubRepo, setGithubRepo] = useState("");
   const [githubToken, setGithubToken] = useState("");
@@ -1317,6 +1324,21 @@ function App() {
       clearInterval(id);
     };
   }, [editorHost]);
+
+  // Haal geconfigureerd editor-domein op via /api/version
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch("/api/version")
+      .then((res) => {
+        if (!cancelled && res?.editorDomain) {
+          setConfiguredEditorDomain(String(res.editorDomain).toLowerCase());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Player: check elke uur /api/version en herlaad bij nieuwe versie
   useEffect(() => {
@@ -1521,7 +1543,15 @@ function App() {
     try {
       const endpoint = needsSetup ? "/api/auth/setup" : "/api/auth/login";
       const payload = needsSetup
-        ? { email: authEmail, password: authPassword, githubOwner, githubRepo, githubToken }
+        ? {
+            email: authEmail,
+            password: authPassword,
+            editorDomain: setupEditorDomain,
+            playerDomain: setupPlayerDomain,
+            githubOwner,
+            githubRepo,
+            githubToken,
+          }
         : { email: authEmail, password: authPassword };
       const res = await apiFetch(endpoint, {
         method: "POST",
@@ -1736,6 +1766,10 @@ function App() {
         setAuthPassword={setAuthPassword}
         authPasswordConfirm={authPasswordConfirm}
         setAuthPasswordConfirm={setAuthPasswordConfirm}
+        setupEditorDomain={setupEditorDomain}
+        setSetupEditorDomain={setSetupEditorDomain}
+        setupPlayerDomain={setupPlayerDomain}
+        setSetupPlayerDomain={setSetupPlayerDomain}
         githubOwner={githubOwner}
         setGithubOwner={setGithubOwner}
         githubRepo={githubRepo}

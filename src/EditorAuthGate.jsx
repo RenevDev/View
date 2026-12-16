@@ -44,6 +44,10 @@ export function EditorAuthGate({
   setAuthPassword,
   authPasswordConfirm,
   setAuthPasswordConfirm,
+  setupEditorDomain = "",
+  setSetupEditorDomain,
+  setupPlayerDomain = "",
+  setSetupPlayerDomain,
   authError,
   authBusy,
   onSubmit,
@@ -135,6 +139,34 @@ export function EditorAuthGate({
               )}
             </div>
           </div>
+
+          {isSetup && (
+            <div className="m3-section">
+              <span className="m3-section-title">Domeinen (optioneel)</span>
+              <div className="m3-group">
+                <div className="m3-row" style={rowColStyle}>
+                  <span className="m3-row-title">Editor domein</span>
+                  <input
+                    type="text"
+                    placeholder="bijv. editor.jouwdomein.nl of editor-..."
+                    value={setupEditorDomain}
+                    onChange={(e) => setSetupEditorDomain?.(e.target.value)}
+                    style={sheetInputStyle}
+                  />
+                </div>
+                <div className="m3-row" style={rowColStyle}>
+                  <span className="m3-row-title">Player domein</span>
+                  <input
+                    type="text"
+                    placeholder="bijv. player.jouwdomein.nl of player-..."
+                    value={setupPlayerDomain}
+                    onChange={(e) => setSetupPlayerDomain?.(e.target.value)}
+                    style={sheetInputStyle}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {authError && (
             <p style={{ color: "#d32f2f", fontSize: 13, margin: "0 4px" }}>{authError}</p>

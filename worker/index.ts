@@ -373,6 +373,8 @@ export default {
             githubOwner?: string;
             githubRepo?: string;
             githubToken?: string;
+            editorDomain?: string;
+            playerDomain?: string;
           };
           const email = (body.email || "").trim().toLowerCase();
           const password = body.password || "";
@@ -391,11 +393,18 @@ export default {
             .bind(userId, email, pwHash, now)
             .run();
 
-          if (body.githubOwner || body.githubRepo || body.githubToken) {
+          const cleanDomain = (v?: string) =>
+            (v || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+          const editorDom = cleanDomain(body.editorDomain);
+          const playerDom = cleanDomain(body.playerDomain);
+
+          if (body.githubOwner || body.githubRepo || body.githubToken || editorDom || playerDom) {
             await setAppConfig(env, {
               githubOwner: body.githubOwner || "",
               githubRepo: body.githubRepo || "",
               githubToken: body.githubToken || "",
+              editorDomain: editorDom,
+              playerDomain: playerDom,
             });
           }
 
@@ -534,9 +543,12 @@ export default {
         }
 
         if (path === "/api/version" && request.method === "GET") {
+          const cfg = await getAppConfig(env);
           return json({
             version: APP_VERSION,
             pixabayEnabled: Boolean((env.PIXABAY_API_KEY || "").trim()),
+            editorDomain: cfg.editorDomain || "",
+            playerDomain: cfg.playerDomain || "",
           });
         }
 

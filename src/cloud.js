@@ -6,7 +6,12 @@ export function isEditorHost() {
   if (typeof window === "undefined") return false;
   const host = (window.location.hostname || "").toLowerCase();
   const path = (window.location.pathname || "").toLowerCase();
-  return host.startsWith("editor.") || path === "/editor" || path.startsWith("/editor/");
+  return (
+    host.startsWith("editor.") ||
+    host.startsWith("editor-") ||
+    path === "/editor" ||
+    path.startsWith("/editor/")
+  );
 }
 
 export function isInstallHost() {
