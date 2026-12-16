@@ -4,6 +4,7 @@ export interface Env {
   wachtwijs_media: R2Bucket;
   UPSTREAM_OWNER?: string;
   UPSTREAM_REPO?: string;
+  PIXABAY_API_KEY?: string;
 }
 
 const APP_VERSION = "1.0.0";
@@ -324,9 +325,12 @@ export default {
         }
 
         if (path === "/api/pixabay-search" && request.method === "GET") {
+          const key = (env.PIXABAY_API_KEY || "").trim();
+          if (!key) {
+            return json({ error: "Pixabay is niet geconfigureerd.", results: [] }, 400);
+          }
           const q = (url.searchParams.get("q") || "").trim();
           if (!q) return json({ results: [] }, 200);
-          const key = (env as any).PIXABAY_API_KEY || "59078092-9f7b028b01720c9b742c6ba01";
           const apiRes = await fetch(
             `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&lang=nl&safesearch=true&per_page=24`
           );
@@ -530,7 +534,10 @@ export default {
         }
 
         if (path === "/api/version" && request.method === "GET") {
-          return json({ version: APP_VERSION });
+          return json({
+            version: APP_VERSION,
+            pixabayEnabled: Boolean((env.PIXABAY_API_KEY || "").trim()),
+          });
         }
 
         if (path === "/api/update/status" && request.method === "GET") {

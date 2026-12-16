@@ -29,12 +29,26 @@ export function SlideBottomSheet({
   const videoFileInputRef = useRef(null);
   const bodyTextareaRef = useRef(null);
   const [pixabayOpen, setPixabayOpen] = useState(false);
+  const [pixabayEnabled, setPixabayEnabled] = useState(false);
   const [pixabayQuery, setPixabayQuery] = useState("");
   const [pixabayResults, setPixabayResults] = useState([]);
   const [pixabayBusy, setPixabayBusy] = useState(false);
   const [mdMenu, setMdMenu] = useState(null);
   const [dragIdx, setDragIdx] = useState(null);
   const [overIdx, setOverIdx] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/version", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setPixabayEnabled(Boolean(d?.pixabayEnabled));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setPixabayOpen(false);
@@ -466,17 +480,19 @@ export function SlideBottomSheet({
                             onChange={(e) => onUpdateSlide({ image: e.target.value, showImage: true })}
                             placeholder="https://... of kies rechts"
                           />
-                          <button
-                            type="button"
-                            className="weather-test-chip"
-                            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "6px 10px" }}
-                            title="Afbeelding zoeken van Pixabay"
-                            onClick={() => setPixabayOpen(true)}
-                          >
-                            <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
-                              search
-                            </span>
-                          </button>
+                          {pixabayEnabled && (
+                            <button
+                              type="button"
+                              className="weather-test-chip"
+                              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "6px 10px" }}
+                              title="Afbeelding zoeken van Pixabay"
+                              onClick={() => setPixabayOpen(true)}
+                            >
+                              <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
+                                search
+                              </span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="weather-test-chip"
