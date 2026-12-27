@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
-export const APP_VERSION = "0.0.2";
+export const APP_VERSION = "0.0.4";
 export const ONLINE_ORIGIN = "https://online.wachtwijs.app";
 
 const KEY_VERSION = "wachtwijs_offline_version";
@@ -9,6 +10,59 @@ const CACHE_PREFIX = "wachtwijs-offline-";
 
 export function isTauriEnv() {
   return Boolean(typeof window !== "undefined" && window.__TAURI__?.core);
+}
+
+export async function getTauriAppVersion() {
+  if (!isTauriEnv()) return APP_VERSION;
+  try {
+    const version = await invoke("get_app_version");
+    return version ? String(version) : APP_VERSION;
+  } catch {
+    return APP_VERSION;
+  }
+}
+
+export async function checkForGitHubUpdate() {
+  if (!isTauriEnv()) {
+    return { ok: false, error: "Alleen beschikbaar in de desktop-app" };
+  }
+  try {
+    const res = await invoke("check_github_update");
+    return {
+      ok: true,
+      available: Boolean(res?.available),
+      currentVersion: String(res?.currentVersion || APP_VERSION),
+      version: res?.version || null,
+      notes: res?.notes || "",
+      date: res?.date || null,
+      prerelease: Boolean(res?.prerelease),
+      releaseUrl: res?.releaseUrl || null,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err || "Onbekende fout") };
+  }
+}
+
+export async function installGitHubUpdate(onProgress) {
+  let unlisten = null;
+  try {
+    if (typeof onProgress === "function") {
+      try {
+        unlisten = await listen("updater-progress", (e) => {
+          onProgress(e.payload || {});
+        });
+      } catch {
+        unlisten = null;
+      }
+    }
+    await invoke("install_github_update");
+  } finally {
+    if (typeof unlisten === "function") {
+      try {
+        unlisten();
+      } catch {}
+    }
+  }
 }
 
 export function getOfflineState() {

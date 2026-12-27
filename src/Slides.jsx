@@ -5,6 +5,7 @@ import TextTemplate from "./templates/TextTemplate";
 import { EditableText, formatSlideText } from "./templates/shared";
 import SlideImagePane from "./templates/SlideImagePane";
 import { describeWeatherCode } from "./templates/WeatherDetailTemplate";
+import { APP_VERSION } from "./offline";
 
 export { WW_TEMPLATES, EditableText, describeWeatherCode };
 
@@ -19,7 +20,7 @@ export const DEFAULT_PRESENTATION = {
       template: "title",
       duration: 20,
       title: "Renev View",
-      subtitle: "v1.0.0 • GitHub editie",
+      subtitle: `v${APP_VERSION} • GitHub editie`,
       link: "",
     },
   ],

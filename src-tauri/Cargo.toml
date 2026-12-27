@@ -1,12 +1,12 @@
 [package]
-name = "wachtwijs-kiosk"
-version = "1.0.0"
-description = "Renev View - Editor en Player in 1"
+name = "renev-view"
+version = "0.0.4"
+description = "Renev View"
 authors = ["RenevDev"]
 edition = "2021"
 
 [lib]
-name = "wachtwijs_kiosk_lib"
+name = "renev_view_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -26,3 +26,6 @@ reqwest = { version = "0.13", default-features = false, features = ["native-tls"
 tokio-native-tls = "0.3"
 native-tls = "0.2"
 url = "2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"

@@ -15,10 +15,10 @@ export default function BootSplash({
       className={`boot-stage${exitClass}`}
       role="status"
       aria-live="polite"
-      aria-label="Wachtwijs wordt geladen"
+      aria-label="Renev View wordt geladen"
     >
-      <div className="boot-brand-wordmark" aria-label="Wachtwijs">
-        Wachtwijs
+      <div className="boot-brand-wordmark" aria-label="Renev View">
+        Renev View
       </div>
 
       {visibleLines.length > 0 && (

@@ -7,6 +7,8 @@ import {
   getOfflineState,
   checkForOnlineUpdate,
   downloadOfflineBundle,
+  checkForGitHubUpdate,
+  installGitHubUpdate,
 } from "./offline";
 
 const PERF_STORAGE_KEY = "wachtwijs_perf_v1";
@@ -54,6 +56,8 @@ const FONT_OPTIONS = [
 export function SettingsSidebar({
   activeTab,
   onSelectTab,
+  updateInfo = null,
+  currentVersion = APP_VERSION,
 }) {
   return (
     <nav className="settings-sidebar m3-sidebar">
@@ -102,6 +106,27 @@ export function SettingsSidebar({
 
         <button
           type="button"
+          className={`m3-sidebar-card ${activeTab === "updates" ? "active" : ""}`}
+          onClick={() => onSelectTab("updates")}
+        >
+          <span
+            className={`m3-sidebar-icon ${updateInfo?.available ? "badge-green" : "badge-cyan"}`}
+            aria-hidden="true"
+          >
+            <span className="material-symbols-rounded">system_update</span>
+          </span>
+          <span className="m3-sidebar-text">
+            <span className="m3-sidebar-title">Updates</span>
+            <span className="m3-sidebar-subtitle">
+              {updateInfo?.available
+                ? `v${updateInfo.version} beschikbaar`
+                : "GitHub-updates"}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
           className={`m3-sidebar-card ${activeTab === "over" ? "active" : ""}`}
           onClick={() => onSelectTab("over")}
         >
@@ -110,7 +135,7 @@ export function SettingsSidebar({
           </span>
           <span className="m3-sidebar-text">
             <span className="m3-sidebar-title">Over Renev View</span>
-            <span className="m3-sidebar-subtitle">v1.0.0</span>
+            <span className="m3-sidebar-subtitle">v{currentVersion}</span>
           </span>
         </button>
       </div>
@@ -143,6 +168,9 @@ export function SettingsContent({
   onSaveDomains,
   idleReturnSeconds = 0,
   onChangeIdleReturnSeconds,
+  updateInfo = null,
+  onUpdateInfoChange,
+  currentVersion = APP_VERSION,
 }) {
   const [domEditor, setDomEditor] = useState(configuredEditorDomain);
   const [domPlayer, setDomPlayer] = useState(configuredPlayerDomain);
@@ -235,6 +263,54 @@ export function SettingsContent({
     setOfflineBusy(false);
   }
 
+  async function handleCheckGitHubUpdate() {
+    if (offlineBusy) return;
+    setOfflineBusy(true);
+    setOfflineStatus("Controleren op updates via GitHub...");
+    const res = await checkForGitHubUpdate();
+    if (!res.ok) {
+      setOfflineStatus(`Controleren mislukt: ${res.error}`);
+    } else {
+      onUpdateInfoChange?.(res);
+      if (res.available) {
+        setOfflineStatus(
+          `Update beschikbaar: v${res.version}${res.prerelease ? " (pre-release)" : ""}`
+        );
+      } else {
+        setOfflineStatus(`Je gebruikt de nieuwste versie (v${res.currentVersion}).`);
+      }
+    }
+    setOfflineBusy(false);
+  }
+
+  async function handleInstallGitHubUpdate() {
+    if (offlineBusy || !updateInfo?.available) return;
+    setOfflineBusy(true);
+    setIsDownloadingUpdate(true);
+    setUpdateFadingOut(false);
+    setOfflineStatus("Update voorbereiden...");
+    try {
+      await installGitHubUpdate((ev) => {
+        if (ev?.phase === "downloading") {
+          const pct =
+            typeof ev.percent === "number" ? ` ${ev.percent}%` : "...";
+          setOfflineStatus(`Update downloaden...${pct}`);
+        } else if (ev?.phase === "installing") {
+          setOfflineStatus("Update installeren, Renev View wordt herstart...");
+        }
+      });
+      setOfflineStatus("Update installeren, Renev View wordt herstart...");
+    } catch (err) {
+      setIsDownloadingUpdate(false);
+      setUpdateFadingOut(false);
+      setOfflineStatus(
+        `Installeren mislukt: ${err?.message || err || "Onbekende fout"}`
+      );
+    } finally {
+      setOfflineBusy(false);
+    }
+  }
+
   return (
     <div className="settings-panel">
       {isDownloadingUpdate && (
@@ -304,52 +380,79 @@ export function SettingsContent({
 
           <div className="m3-settings-list">
             <div className="m3-section">
-              <span className="m3-section-title">Offline &amp; Updates</span>
+              <span className="m3-section-title">GitHub-updates</span>
               <div className="m3-group">
-                <div className="m3-row">
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">
-                      {offlineState.buildId
-                        ? `Offline kopie: ${offlineState.buildId}`
-                        : "Nog niet offline opgeslagen"}
-                    </span>
-                    <span className="m3-row-subtitle">
-                      {offlineStatus ||
-                        "Sla de app eenmalig lokaal op zodat hij ook zonder internet werkt."}
-                    </span>
+                {isTauriEnv() ? (
+                  <>
+                    <div className="m3-row">
+                      <div className="m3-row-text">
+                        <span className="m3-row-title">
+                          Huidige versie: v{currentVersion}
+                        </span>
+                        <span className="m3-row-subtitle">
+                          {offlineStatus ||
+                            (updateInfo?.available
+                              ? `Update beschikbaar: v${updateInfo.version}${updateInfo.prerelease ? " (pre-release)" : ""}`
+                              : "Controleert automatisch via GitHub Releases (inclusief pre-releases).")}
+                        </span>
+                      </div>
+                    </div>
+                    {updateInfo?.available && updateInfo?.notes && (
+                      <div className="m3-row">
+                        <div className="m3-row-text">
+                          <span className="m3-row-title">
+                            Wat is er nieuw in v{updateInfo.version}
+                          </span>
+                          <span
+                            className="m3-row-subtitle"
+                            style={{ whiteSpace: "pre-wrap" }}
+                          >
+                            {updateInfo.notes}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    <div className="m3-row">
+                      <div className="m3-row-text">
+                        <span className="m3-row-title">Software-update</span>
+                      </div>
+                      <div
+                        className="m3-row-End"
+                        style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
+                      >
+                        <button
+                          type="button"
+                          className="m3-row-action-btn"
+                          disabled={offlineBusy}
+                          onClick={handleCheckGitHubUpdate}
+                        >
+                          Controleren
+                        </button>
+                        {updateInfo?.available && (
+                          <button
+                            type="button"
+                            className="m3-row-action-btn store-install-btn"
+                            disabled={offlineBusy}
+                            onClick={handleInstallGitHubUpdate}
+                          >
+                            Update installeren
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="m3-row">
+                    <div className="m3-row-text">
+                      <span className="m3-row-title">
+                        Huidige versie: v{currentVersion}
+                      </span>
+                      <span className="m3-row-subtitle">
+                        Automatische GitHub-updates zijn beschikbaar in de Windows desktop-app (Renev View).
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className="m3-row">
-                  <div className="m3-row-text">
-                    <span className="m3-row-title">Lokaal opslaan / updaten</span>
-                  </div>
-                  <div className="m3-row-End" style={{ display: "flex", gap: "8px" }}>
-                    <button
-                      type="button"
-                      className="m3-row-action-btn"
-                      disabled={offlineBusy}
-                      onClick={handleCheckUpdate}
-                    >
-                      Controleren
-                    </button>
-                    <button
-                      type="button"
-                      className="m3-row-action-btn"
-                      disabled={offlineBusy}
-                      onClick={handleDownloadOffline}
-                    >
-                      {offlineState.buildId ? "Update downloaden" : "Offline opslaan"}
-                    </button>
-                    <button
-                      type="button"
-                      className="m3-row-action-btn"
-                      disabled={offlineBusy}
-                      onClick={handleFakeUpdate}
-                    >
-                      Test update
-                    </button>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
@@ -569,7 +672,7 @@ export function SettingsContent({
                 <div className="m3-row">
                   <div className="m3-row-text">
                     <span className="m3-row-title">Versie</span>
-                    <span className="m3-row-subtitle">1.0.0</span>
+                    <span className="m3-row-subtitle">{currentVersion}</span>
                   </div>
                 </div>
                 <div className="m3-row">

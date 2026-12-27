@@ -50,6 +50,8 @@ import {
 import {
   APP_VERSION,
   isTauriEnv,
+  getTauriAppVersion,
+  checkForGitHubUpdate,
   getOfflineState,
   checkForOnlineUpdate,
   downloadOfflineBundle,
@@ -1196,9 +1198,22 @@ function App() {
     typeof navigator === "undefined" ? true : navigator.onLine !== false
   );
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [appVersion, setAppVersion] = useState(APP_VERSION);
+  const [githubUpdateInfo, setGithubUpdateInfo] = useState(null);
   const [autoUpdating, setAutoUpdating] = useState(false);
   const [autoUpdateStatus, setAutoUpdateStatus] = useState("");
   const [autoUpdateFading, setAutoUpdateFading] = useState(false);
+
+  useEffect(() => {
+    if (!isTauriEnv()) return;
+    let cancelled = false;
+    getTauriAppVersion().then((v) => {
+      if (!cancelled && v) setAppVersion(v);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [configuredEditorDomain, setConfiguredEditorDomain] = useState("");
   const [configuredPlayerDomain, setConfiguredPlayerDomain] = useState("");
   const [configuredQrDomain, setConfiguredQrDomain] = useState("");
@@ -1680,36 +1695,23 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!isOnline || needsWebInstall) return;
+    if (!isOnline || !isTauriEnv()) return;
     let cancelled = false;
     async function check() {
-      const res = await checkForOnlineUpdate();
+      const res = await checkForGitHubUpdate();
       if (!cancelled && res.ok) {
-        setUpdateAvailable(Boolean(res.hasUpdate));
-        if (res.hasUpdate && !isTauriEnv()) {
-          try {
-            setAutoUpdating(true);
-            setAutoUpdateFading(false);
-            setAutoUpdateStatus("Update gevonden, downloaden...");
-            await downloadOfflineBundle((msg) => setAutoUpdateStatus(msg));
-            setAutoUpdateStatus("Update geÃƒÂ¯nstalleerd, opnieuw starten...");
-            setAutoUpdateFading(true);
-            await new Promise((resolve) => setTimeout(resolve, 700));
-            window.location.reload();
-          } catch {
-            setAutoUpdating(false);
-            setAutoUpdateFading(false);
-          }
-        }
+        setGithubUpdateInfo(res);
+        setUpdateAvailable(Boolean(res.available));
       }
     }
-    check();
+    const startTimer = setTimeout(check, 3000);
     const id = setInterval(check, 30 * 60 * 1000);
     return () => {
       cancelled = true;
+      clearTimeout(startTimer);
       clearInterval(id);
     };
-  }, [isOnline, needsWebInstall]);
+  }, [isOnline]);
 
   async function handleWebInstall(chosenMode = "full") {
     if (installBusy) return;
@@ -2007,7 +2009,11 @@ function App() {
           exiting={bootSplashExiting}
           statusLines={[
             !isOnline ? "Je bent offline" : "",
-            updateAvailable ? "Update beschikbaar" : "",
+            githubUpdateInfo?.available
+              ? `Update beschikbaar (v${githubUpdateInfo.version})`
+              : updateAvailable
+                ? "Update beschikbaar"
+                : "",
           ].filter(Boolean)}
         />
       )}
@@ -2039,6 +2045,23 @@ function App() {
                   cloud_off
                 </span>
               </span>
+            )}
+            {isTauriEnv() && githubUpdateInfo?.available && (
+              <button
+                type="button"
+                className="toolbar-btn toolbar-circle-update"
+                title={`Update beschikbaar: v${githubUpdateInfo.version}`}
+                aria-label={`Update beschikbaar: v${githubUpdateInfo.version}`}
+                onClick={() => {
+                  setInlineEditMode(false);
+                  setActivePage("settings");
+                  setActiveSettingsTab("updates");
+                }}
+              >
+                <span className="material-symbols-rounded" aria-hidden="true">
+                  system_update
+                </span>
+              </button>
             )}
           </div>
           <div className="toolbar-group">
@@ -2102,6 +2125,8 @@ function App() {
           <SettingsSidebar
             activeTab={activeSettingsTab}
             onSelectTab={setActiveSettingsTab}
+            updateInfo={githubUpdateInfo}
+            currentVersion={appVersion}
           />
         )}
 
@@ -2124,6 +2149,12 @@ function App() {
                       {activePage === "settings" && (
                         <SettingsContent
                           activeTab={activeSettingsTab}
+                          updateInfo={githubUpdateInfo}
+                          currentVersion={appVersion}
+                          onUpdateInfoChange={(info) => {
+                            setGithubUpdateInfo(info);
+                            setUpdateAvailable(Boolean(info?.available));
+                          }}
                           configuredEditorDomain={configuredEditorDomain}
                           configuredPlayerDomain={configuredPlayerDomain}
                           configuredQrDomain={configuredQrDomain}

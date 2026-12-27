@@ -1,7 +1,8 @@
 mod ha_proxy;
+mod updater;
 mod web_view;
 
-use tauri::Window;
+use tauri::{Manager, Window};
 
 #[tauri::command]
 async fn window_action(window: Window, action: String) -> Result<(), String> {
@@ -43,6 +44,15 @@ async fn get_system_stats() -> Result<String, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            #[cfg(desktop)]
+            {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+            app.manage(updater::PendingUpdate::new());
+            Ok(())
+        })
         .manage(ha_proxy::HaProxyState::new())
         .manage(web_view::WebViewState::new())
         .invoke_handler(tauri::generate_handler![
@@ -50,6 +60,9 @@ pub fn run() {
             set_display_power,
             save_remote_bundle,
             get_system_stats,
+            updater::get_app_version,
+            updater::check_github_update,
+            updater::install_github_update,
             ha_proxy::ha_start_proxy,
             ha_proxy::ha_test_connection,
             ha_proxy::ha_fetch_rooms,

@@ -1,0 +1,66 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Markeer als pre-release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Determine release metadata
+        id: release_meta
+        shell: pwsh
+        run: |
+          $isPrerelease = "false"
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $isPrerelease = "${{ inputs.prerelease }}"
+          } elseif ("${{ github.ref_name }}" -match "-") {
+            $isPrerelease = "true"
+          }
+          echo "prerelease=$isPrerelease" >> $env:GITHUB_OUTPUT
+
+      - name: Build and publish Windows release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tagName: v__VERSION__
+          releaseName: "Renev View v__VERSION__"
+          releaseBody: "Download het `.exe` installatiebestand hieronder om Renev View op Windows te installeren. Nieuwe versies worden automatisch gecontroleerd en geïnstalleerd vanuit de app via GitHub Releases."
+          releaseDraft: false
+          prerelease: ${{ steps.release_meta.outputs.prerelease == 'true' }}
+          updaterJsonPreferNsis: true
+          args: "--bundles nsis"

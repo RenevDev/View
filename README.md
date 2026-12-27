@@ -1,6 +1,15 @@
 # Renev View
 
-**Renev View** (`v1.0.0`) is een kiosk- en smart-display-applicatie gebouwd met **React**, **Vite** en **Tauri 2**. De app combineert een aanpasbaar startscherm met pagina's en widgets, een ingebouwde app-store voor web-apps en directe **Home Assistant**-integratie in een frameloos desktop-/kioskvenster.
+**Renev View** (`v0.0.4`) is een smart-display- en desktop-applicatie gebouwd met **React**, **Vite** en **Tauri 2**. De app combineert een aanpasbaar startscherm met pagina's en widgets, een ingebouwde app-store voor web-apps en directe **Home Assistant**-integratie in een frameloos desktopvenster.
+
+---
+
+## Installeren op Windows
+
+Download het nieuwste `.exe`-installatiebestand via [GitHub Releases](https://github.com/RenevDev/View/releases).
+
+### Automatische updates
+Renev View controleert automatisch bij het opstarten (en handmatig via **Instellingen → Updates**) of er een nieuwe release of pre-release op GitHub beschikbaar is. Updates worden cryptografisch geverifieerd via `tauri-plugin-updater` en direct vanuit de app gedownload en geïnstalleerd.
 
 ---
 
@@ -36,6 +45,7 @@
 ### Instellingen & Vensterbeheer
 - **Thema**: Pas achtergrond-, tekst- en accentkleuren aan en kies tussen *Google Sans Flex* en *DM Sans*.
 - **Weer**: Stel locatie (stad/land) en eenheid (°C of °F) in.
+- **Updates**: Controleer op nieuwe versies en pre-releases op GitHub en installeer updates direct vanuit de desktop-app.
 - **Frameloos venster**: Venster zonder standaard titelbalk, met een automatisch verschijnende bovenbalk voor slepen, volledig scherm, minimaliseren, maximaliseren en sluiten.
 
 ---
@@ -44,7 +54,7 @@
 
 ### Vereisten
 - [Node.js](https://nodejs.org/) (inclusief `npm`)
-- Voor de desktop-/kiosk-app: [Rust & Cargo](https://www.rust-lang.org/tools/install) en de [Tauri 2 platformvereisten](https://v2.tauri.app/start/prerequisites/) (zoals WebView2 op Windows of WebKitGTK op Linux)
+- Voor de desktop-app: [Rust & Cargo](https://www.rust-lang.org/tools/install) en de [Tauri 2 platformvereisten](https://v2.tauri.app/start/prerequisites/) (zoals WebView2 op Windows of WebKitGTK op Linux)
 
 ### 1. Dependencies installeren
 ```bash
@@ -71,11 +81,17 @@ npm install
   npm run build
   ```
 
+### 4. Windows release publiceren (GitHub Actions)
+De workflow `.github/workflows/release.yml` bouwt automatisch een gesigneerde Windows NSIS `.exe` installer en `latest.json` voor de updater:
+- Push een tag zoals `v0.0.5` (tags met `-` worden automatisch als pre-release gemarkeerd), of
+- Start de workflow handmatig via **Actions → Release Windows → Run workflow** (met optie om als pre-release te markeren).
+
 ---
 
 ## Projectstructuur
 - `src/` — React-frontend (hoofdscherm, app-menu, Store, Home Assistant, instellingen en paginasjablonen in `src/templates/`)
-- `src-tauri/` — Tauri 2 Rust-backend (vensterbeheer in `src/lib.rs`, lokale Home Assistant-proxy in `src/ha_proxy.rs` en native child WebView in `src/web_view.rs`)
+- `src-tauri/` — Tauri 2 Rust-backend (vensterbeheer in `src/lib.rs`, GitHub auto-updater in `src/updater.rs`, lokale Home Assistant-proxy in `src/ha_proxy.rs` en native child WebView in `src/web_view.rs`)
+- `.github/workflows/release.yml` — GitHub Actions workflow voor Windows `.exe` builds en updater-manifesten
 - `public/` — Statische bestanden (favicon en service worker)
 
 ---

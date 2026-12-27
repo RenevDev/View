@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Renev View",
-  "version": "1.0.0",
-  "identifier": "nl.renevdev.kiosk",
+  "version": "0.0.4",
+  "identifier": "nl.renevdev.view",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -30,6 +30,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -37,5 +38,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlFNzUyODVBODQ1N0FDMjYKUldRbXJGZUVXaWgxbmdnY05TQjhQamFnMmFxTjgvWDIrMjVpVTAwemcyUVJDbWZSMVVMYzRxRXMK",
+      "endpoints": [
+        "https://github.com/RenevDev/View/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
