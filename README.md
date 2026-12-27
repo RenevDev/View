@@ -1,51 +1,84 @@
-# Wachtwijs (v1.0.0)
+# Renev View
 
-WachtWijs is een narrowcasting / wachtkamerscherm-applicatie met een ingebouwde **Editor** en **Player**, gebouwd met React + Vite en gehost op **Cloudflare Workers** met **D1** (database) en **R2** (opslag voor presentaties).
-
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/RenevDev/WachtWijs)
+**Renev View** (`v1.0.0`) is een kiosk- en smart-display-applicatie gebouwd met **React**, **Vite** en **Tauri 2**. De app combineert een aanpasbaar startscherm met pagina's en widgets, een ingebouwde app-store voor web-apps en directe **Home Assistant**-integratie in een frameloos desktop-/kioskvenster.
 
 ---
 
-## Wat zit erin?
-- **Editor (`/editor` of `editor.<jouw-domein>`)**: Bij het eerste bezoek stel je eenmalig je e-mailadres en wachtwoord in (min. 8 tekens, versleuteld met PBKDF2-SHA256). Daarna log je in met wachtwoord (beveiligd met rate-limiting: max. 5 pogingen, daarna 15 min blokkade). Sla wijzigingen expliciet op met de **Opslaan**-knop (`Ctrl+S` / `Cmd+S`).
-- **Player (`/`, `/player` of `player.<jouw-domein>`)**: Toont direct de opgeslagen presentatie zonder koppelcode en synchroniseert automatisch elke 15 seconden.
-- **QR-pagina (`/qr` of `qr.<jouw-domein>`)**: Ingebouwde landingspagina voor QR-codes.
-- **Cloudflare Worker (`worker/index.ts`)**: API voor authenticatie, presentatie-opslag in R2 (`presentation.ww.json`), en static asset serving vanuit `dist/`.
+## Functies
+
+### Startscherm & Pagina's
+- **Veegbaar hoofdscherm**: Navigeer tussen pagina's door te vegen of via de navigatiepunten onderin.
+- **Direct bewerken**: Houd het scherm ingedrukt (*long-press*) om de bewerkmodus te openen voor het toevoegen, bewerken, verbergen, verwijderen en herschikken van pagina's.
+- **11 paginasjablonen**:
+  - **Tekst**: Megatiteldia, Titeldia, Titel en tekst (met Markdown en optionele afbeelding)
+  - **Afbeelding**: Afbeelding, Diavoorstelling (meerdere foto's met automatische wisseling)
+  - **Klok & Widgets**: Foto met tijd, Klok & Weer, Analoge klok, Kalender, Widgets (2×2 widget-overzicht)
+  - **Weer**: Uitgebreid actueel weerbericht via Open-Meteo (temperatuur, zonsondergang, wind en luchtvochtigheid)
+- **Automatisch terugkeren**: Optionele inactiviteitstimer (30 sec t/m 10 min) om automatisch terug te keren naar pagina 1.
+
+### App-menu & Widgets
+- Open het app-overzicht via de **Apps**-knop linksonder of door vanaf de onderkant omhoog te vegen.
+- Voeg **2×2 widgets** toe (digitale klok, analoge klok, datum, weer, kalender, notitie en Home Assistant-acties) en herschik apps en widgets met drag-and-drop.
+
+### Store & Web-apps
+- **Ingebouwde app-catalogus** verdeeld in categorieën:
+  - *Smart Home*: Home Assistant
+  - *Media*: Spotify, YouTube, YouTube Music, Nederland.fm
+  - *Productiviteit*: Google Agenda, Notion, Excalidraw
+  - *Nieuws & Info*: NOS, Buienradar, 9292, Wikipedia
+- **Eigen web-apps**: Voeg elke gewenste website of lokale netwerk-URL toe met eigen naam en categorie.
+- **Native WebView**: In de Tauri-app openen web-apps in een ingebouwde native child WebView met bediening in de onderste balk (terug, vernieuwen en instellingen).
+
+### Home Assistant
+- Koppel je eigen Home Assistant-server via URL en optioneel een *Long-Lived Access Token*.
+- Ingebouwde lokale Rust-proxy in de Tauri-backend voor directe weergave van je Home Assistant-dashboard en voor het schakelen van apparaten en scènes vanuit Home Assistant-widgets.
+
+### Instellingen & Vensterbeheer
+- **Thema**: Pas achtergrond-, tekst- en accentkleuren aan en kies tussen *Google Sans Flex* en *DM Sans*.
+- **Weer**: Stel locatie (stad/land) en eenheid (°C of °F) in.
+- **Frameloos venster**: Venster zonder standaard titelbalk, met een automatisch verschijnende bovenbalk voor slepen, volledig scherm, minimaliseren, maximaliseren en sluiten.
 
 ---
 
-## Installatie & Deployen
+## Aan de slag
+
+### Vereisten
+- [Node.js](https://nodejs.org/) (inclusief `npm`)
+- Voor de desktop-/kiosk-app: [Rust & Cargo](https://www.rust-lang.org/tools/install) en de [Tauri 2 platformvereisten](https://v2.tauri.app/start/prerequisites/) (zoals WebView2 op Windows of WebKitGTK op Linux)
 
 ### 1. Dependencies installeren
 ```bash
 npm install
 ```
 
-### 2. Database schema initialiseren (eenmalig na deploy)
-```bash
-npm run db:init
-```
-Voor lokale ontwikkeling:
-```bash
-npm run db:init:local
-```
-
-### 3. Lokaal ontwikkelen
-- **Alleen frontend (Vite):**
+### 2. Lokaal ontwikkelen
+- **Als desktop-app (Tauri + Vite):**
+  ```bash
+  npm run tauri:dev
+  ```
+- **Alleen web-frontend (Vite op `http://localhost:5173`):**
   ```bash
   npm run dev
   ```
-- **Volledige Worker + Frontend lokaal:**
-  ```bash
-  npm run worker:dev
-  ```
 
-### 4. Handmatig deployen naar Cloudflare Workers
-```bash
-npm run deploy
-```
+### 3. Productie-build maken
+- **Desktop-applicatie / installer (Tauri):**
+  ```bash
+  npm run tauri:build
+  ```
+- **Alleen web-frontend (`dist/`):**
+  ```bash
+  npm run build
+  ```
 
 ---
 
-## Optionele configuratie
-- **Pixabay-zoekfunctie**: Voeg optioneel `PIXABAY_API_KEY` toe als secret/variabele in Cloudflare Workers.
+## Projectstructuur
+- `src/` — React-frontend (hoofdscherm, app-menu, Store, Home Assistant, instellingen en paginasjablonen in `src/templates/`)
+- `src-tauri/` — Tauri 2 Rust-backend (vensterbeheer in `src/lib.rs`, lokale Home Assistant-proxy in `src/ha_proxy.rs` en native child WebView in `src/web_view.rs`)
+- `public/` — Statische bestanden (favicon en service worker)
+
+---
+
+## Licentie
+Dit project valt onder de **GNU Affero General Public License v3.0 (AGPL-3.0)** — zie [LICENSE](LICENSE).
