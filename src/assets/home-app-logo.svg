@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="rvHomeGrad" x1="72" y1="56" x2="440" y2="456" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="52%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+    <radialGradient id="rvHomeGlow" cx="30%" cy="24%" r="58%">
+      <stop offset="0%" stop-color="#A7F3D0" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect x="44" y="44" width="424" height="424" rx="108" fill="url(#rvHomeGrad)" />
+  <rect x="44" y="44" width="424" height="424" rx="108" fill="url(#rvHomeGlow)" />
+  <path
+    d="M256 144L142 238v128c0 17.673 14.327 32 32 32h56v-78c0-14.359 11.641-26 26-26s26 11.641 26 26v78h56c17.673 0 32-14.327 32-32V238L256 144Z"
+    fill="#FFFFFF"
+  />
+</svg>

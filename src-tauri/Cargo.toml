@@ -1,0 +1,28 @@
+[package]
+name = "wachtwijs-kiosk"
+version = "1.0.0"
+description = "Renev View - Editor en Player in 1"
+authors = ["RenevDev"]
+edition = "2021"
+
+[lib]
+name = "wachtwijs_kiosk_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["unstable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["net", "io-util", "rt-multi-thread", "sync", "macros", "time"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream"] }
+tokio-native-tls = "0.3"
+native-tls = "0.2"
+url = "2"

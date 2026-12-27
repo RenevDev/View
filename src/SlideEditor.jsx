@@ -814,25 +814,6 @@ export function SlideEditorBottomBar({ slide, onUpdateSlide, isPlaying }) {
               />
             </div>
           </label>
-
-          {isPlaying && (
-            <label className="m3-row">
-              <div className="m3-row-text">
-                <span className="m3-row-title">Tijd tot volgende dia (seconden)</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={600}
-                  className="m3-inline-input"
-                  value={slide.duration ?? 8}
-                  onChange={(e) => {
-                    const val = Math.max(1, Number(e.target.value) || 1);
-                    onUpdateSlide?.({ duration: val });
-                  }}
-                />
-              </div>
-            </label>
-          )}
         </div>
       </div>
     </div>

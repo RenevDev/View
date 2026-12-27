@@ -1,15 +1,34 @@
-import { TeamSidebar, TeamContent } from "./TeamApp";
 import { precacheSlideImages } from "./templates/imageCache";
-import { createEmptyMember, loadTeamMembers, saveTeamMembers } from "./templates/teamStore";
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import BootSplash from "./BootSplash";
 import { SlideBottomSheet } from "./SlideBottomSheet";
+import { BottomSheet } from "./ui";
+import {
+  HomeAssistantApp,
+  HaRoomsSidebar,
+  loadHaHiddenEntities,
+  saveHaHiddenEntities,
+} from "./HomeAssistantApp";
+import { CustomWebApp } from "./CustomWebApp";
+import { WidgetTile, WIDGET_TYPES } from "./templates/WidgetsTemplate";
+import {
+  STORE_APPS,
+  STORE_TAB_IDS,
+  StoreSidebar,
+  StoreContent,
+  StoreAppIcon,
+  loadInstalledApps,
+  saveInstalledApps,
+  loadCustomApps,
+  saveCustomApps,
+  loadStoreWebOverrides,
+  saveStoreWebOverrides,
+} from "./StoreApp";
 import { EditorAuthGate } from "./EditorAuthGate";
 import { QrLandingPage } from "./QrLandingPage";
 import { DocsPage } from "./DocsPage";
-import { GoogleSlidesEditor } from "./GoogleSlidesEditor";
 import {
   isEditorHost,
   isInstallHost,
@@ -27,8 +46,6 @@ import {
   SettingsContent,
   loadPerfSettings,
   savePerfSettings,
-  loadDisplaySchedule,
-  saveDisplaySchedule,
 } from "./Settings";
 import {
   APP_VERSION,
@@ -40,15 +57,10 @@ import {
 import settingsAppLogo from "./assets/settings-app-logo.svg";
 import installersAppLogo from "./assets/installers-app-logo.svg";
 import themeAppLogo from "./assets/theme-app-logo.svg";
-import slidesAppLogo from "./assets/slides-app-logo.svg";
-import sidebarAppLogo from "./assets/sidebar-app-logo.svg";
-import teamAppLogo from "./assets/team-app-logo.svg";
 import weatherAppLogo from "./assets/weather-app-logo.svg";
+import storeAppLogo from "./assets/store-app-logo.svg";
+import homeAppLogo from "./assets/home-app-logo.svg";
 import {
-  SlidesEditorSidebar,
-  SlidesEditorContent,
-  EditorRightToolbar,
-  SlideEditorBottomBar,
   WATCH_COLOR_PRESETS,
   WATCH_ACCENT_PRESETS,
   WatchColorRow,
@@ -57,12 +69,8 @@ import {
   DEFAULT_PRESENTATION,
   parseWWContent,
   SlidePlayer,
-  SlideProgressBox,
   SlideSplitImageBox,
   SlideView,
-  SidebarQrBox,
-  SidebarClockBox,
-  SidebarWeatherBox,
 } from "./Slides";
 
 const IDLE_HIDE_MS = 2500;
@@ -86,6 +94,26 @@ const WEATHER_TEST_OPTIONS = [
   { id: "snow-night", label: "Sneeuw (nacht)", code: 73, isDay: false },
 ];
 
+function AppSheetClockWidget() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+
+  return (
+    <div className="app-sheet-widget-2x2" aria-label="Tijd">
+      <div className="app-widget-time">
+        {hours}:{minutes}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const savedUi = window.__WACHTWIJS_UI_STATE__ || {};
   const [topToolbarVisible, setTopToolbarVisible] = useState(false);
@@ -97,9 +125,22 @@ function App() {
     const clean = String(pathname || "/").replace(/\/+$/, "").toLowerCase() || "/";
     if (clean === "/apparaten") return { page: "devices-app" };
     if (clean === "/thema") return { page: "theme-app" };
-    if (clean === "/aanwezig") return { page: "team-app" };
-    if (clean === "/sidebar") return { page: "sidebar-app" };
     if (clean === "/weer") return { page: "weather-app" };
+    if (clean === "/home-assistant") return { page: "home-assistant" };
+    if (clean.startsWith("/app/")) {
+      const id = clean.slice("/app/".length).split("/")[0];
+      if (id) return { page: `custom:${decodeURIComponent(id)}` };
+    }
+    if (clean.startsWith("/web/")) {
+      const id = clean.slice("/web/".length).split("/")[0];
+      if (id) return { page: `web:${decodeURIComponent(id)}` };
+    }
+    if (clean === "/store") return { page: "store", storeTab: "smart-home" };
+    if (clean.startsWith("/store/")) {
+      const tab = clean.slice("/store/".length).split("/")[0];
+      const allowed = STORE_TAB_IDS.includes(tab) ? tab : "smart-home";
+      return { page: "store", storeTab: allowed };
+    }
     if (clean === "/install") return { page: "installers-app" };
     if (clean === "/instellingen") return { page: "settings" };
     if (clean.startsWith("/instellingen/")) {
@@ -115,6 +156,9 @@ function App() {
   );
   const [activeSettingsTab, setActiveSettingsTab] = useState(
     initialRoute.settingsTab || savedUi.activeSettingsTab || "fonts"
+  );
+  const [activeStoreTab, setActiveStoreTab] = useState(
+    initialRoute.storeTab || "smart-home"
   );
 
   useEffect(() => {
@@ -132,9 +176,17 @@ function App() {
     let targetPath = "/";
     if (activePage === "devices-app") targetPath = "/apparaten";
     else if (activePage === "theme-app") targetPath = "/thema";
-    else if (activePage === "team-app") targetPath = "/aanwezig";
-    else if (activePage === "sidebar-app") targetPath = "/sidebar";
     else if (activePage === "weather-app") targetPath = "/weer";
+    else if (activePage === "home-assistant") targetPath = "/home-assistant";
+    else if (activePage.startsWith("custom:")) {
+      targetPath = `/app/${encodeURIComponent(activePage.slice("custom:".length))}`;
+    }
+    else if (activePage.startsWith("web:")) {
+      targetPath = `/web/${encodeURIComponent(activePage.slice("web:".length))}`;
+    }
+    else if (activePage === "store") {
+      targetPath = activeStoreTab ? `/store/${activeStoreTab}` : "/store/smart-home";
+    }
     else if (activePage === "installers-app") targetPath = "/install";
     else if (activePage === "settings") {
       targetPath = activeSettingsTab ? `/instellingen/${activeSettingsTab}` : "/instellingen";
@@ -142,7 +194,7 @@ function App() {
     if (window.location.pathname !== targetPath) {
       window.history.replaceState(null, "", targetPath + window.location.search + window.location.hash);
     }
-  }, [activePage, activeSettingsTab]);
+  }, [activePage, activeSettingsTab, activeStoreTab]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -151,13 +203,11 @@ function App() {
       if (r.page) setActivePage(r.page);
       else setActivePage("home");
       if (r.settingsTab) setActiveSettingsTab(r.settingsTab);
+      if (r.storeTab) setActiveStoreTab(r.storeTab);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
-  const [teamMembers, setTeamMembers] = useState(() => loadTeamMembers());
-  const [selectedTeamMemberId, setSelectedTeamMemberId] = useState(() => loadTeamMembers()[0]?.id || null);
-  const [teamEditOpen, setTeamEditOpen] = useState(false);
 
   const [activeEditorItem, setActiveEditorItem] = useState(
     savedUi.activeEditorItem !== undefined ? savedUi.activeEditorItem : 0
@@ -172,50 +222,6 @@ function App() {
       return "sans";
     }
   });
-
-  const [rightSidebarEnabled, setRightSidebarEnabled] = useState(() => {
-    try {
-      return localStorage.getItem("wachtwijs_right_sidebar") === "true";
-    } catch {
-      return false;
-    }
-  });
-
-  const [sidebarOnRight, setSidebarOnRight] = useState(() => {
-    try {
-      const saved = localStorage.getItem("wachtwijs_sidebar_on_right");
-      return saved === null ? true : saved === "true";
-    } catch {
-      return true;
-    }
-  });
-
-  const [sidebarQrOnTop, setSidebarQrOnTop] = useState(() => {
-    try {
-      return localStorage.getItem("wachtwijs_sidebar_qr_top") === "true";
-    } catch {
-      return false;
-    }
-  });
-
-  const [sidebarSlide, setSidebarSlide] = useState(() => {
-    try {
-      const raw = localStorage.getItem("wachtwijs_sidebar_slide");
-      return raw ? JSON.parse(raw) : { template: "none" };
-    } catch {
-      return { template: "none" };
-    }
-  });
-
-  function updateSidebarSlide(patch) {
-    setSidebarSlide((prev) => {
-      const next = { ...prev, ...patch };
-      try {
-        localStorage.setItem("wachtwijs_sidebar_slide", JSON.stringify(next));
-      } catch { }
-      return next;
-    });
-  }
 
   const [weatherCity, setWeatherCity] = useState(() => {
     try {
@@ -316,31 +322,18 @@ function App() {
     }
   });
 
-  const [disableSlideTimer, setDisableSlideTimer] = useState(() => {
-    try {
-      return localStorage.getItem("wachtwijs_disable_slide_timer") === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [disableSlideTimer, setDisableSlideTimer] = useState(true);
 
   const topIdleTimerRef = useRef(null);
   const topToolbarVisibleRef = useRef(false);
+  const inlineEditActiveRef = useRef(false);
   const leftIdleTimerRef = useRef(null);
   const leftToolbarVisibleRef = useRef(false);
 
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (!hasUnsavedChanges) return;
-    function onBeforeUnload(e) {
-      e.preventDefault();
-      e.returnValue = "";
-    }
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [hasUnsavedChanges]);
+  // Lokale app: wijzigingen worden direct automatisch opgeslagen in localStorage.
 
   const localRevRef = useRef(0);
   const localStorageSaveTimerRef = useRef(null);
@@ -367,36 +360,6 @@ function App() {
     try {
       localStorage.setItem("wachtwijs_font", mode);
     } catch { }
-  }
-
-  function handleToggleRightSidebar() {
-    setRightSidebarEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("wachtwijs_right_sidebar", String(next));
-      } catch { }
-      return next;
-    });
-  }
-
-  function handleToggleSidebarOnRight() {
-    setSidebarOnRight((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("wachtwijs_sidebar_on_right", String(next));
-      } catch { }
-      return next;
-    });
-  }
-
-  function handleToggleSidebarQrOnTop() {
-    setSidebarQrOnTop((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("wachtwijs_sidebar_qr_top", String(next));
-      } catch { }
-      return next;
-    });
   }
 
   function handleChangeWeatherCity(val) {
@@ -428,18 +391,12 @@ function App() {
       fontMode,
       intervalSeconds,
       disableSlideTimer: Boolean(disableSlideTimer),
-      rightSidebarEnabled,
-      sidebarOnRight,
-      sidebarQrOnTop,
-      sidebarSlide,
       weatherCity,
       weatherCountry,
       weatherFahrenheit,
       weatherLightning,
       themeColors,
-      teamMembers,
       perfSettings,
-      displaySchedule,
     };
   }
 
@@ -456,22 +413,6 @@ function App() {
     const nextDisableTimer = Boolean(s.disableSlideTimer);
     setDisableSlideTimer(nextDisableTimer);
     try { localStorage.setItem("wachtwijs_disable_slide_timer", String(nextDisableTimer)); } catch { }
-    if (typeof s.rightSidebarEnabled === "boolean") {
-      setRightSidebarEnabled(s.rightSidebarEnabled);
-      try { localStorage.setItem("wachtwijs_right_sidebar", String(s.rightSidebarEnabled)); } catch { }
-    }
-    if (typeof s.sidebarOnRight === "boolean") {
-      setSidebarOnRight(s.sidebarOnRight);
-      try { localStorage.setItem("wachtwijs_sidebar_on_right", String(s.sidebarOnRight)); } catch { }
-    }
-    if (typeof s.sidebarQrOnTop === "boolean") {
-      setSidebarQrOnTop(s.sidebarQrOnTop);
-      try { localStorage.setItem("wachtwijs_sidebar_qr_top", String(s.sidebarQrOnTop)); } catch { }
-    }
-    if (s.sidebarSlide && typeof s.sidebarSlide === "object") {
-      setSidebarSlide(s.sidebarSlide);
-      try { localStorage.setItem("wachtwijs_sidebar_slide", JSON.stringify(s.sidebarSlide)); } catch { }
-    }
     if (typeof s.weatherCity === "string") {
       setWeatherCity(s.weatherCity);
       try { localStorage.setItem("wachtwijs_weather_city", s.weatherCity); } catch { }
@@ -492,21 +433,10 @@ function App() {
       setThemeColors(s.themeColors);
       try { localStorage.setItem("wachtwijs_theme_colors", JSON.stringify(s.themeColors)); } catch { }
     }
-    if (Array.isArray(s.teamMembers)) {
-      setTeamMembers(s.teamMembers);
-      saveTeamMembers(s.teamMembers);
-    }
     if (s.perfSettings && typeof s.perfSettings === "object") {
       setPerfSettings((prev) => {
         const next = { ...prev, ...s.perfSettings };
         savePerfSettings(next);
-        return next;
-      });
-    }
-    if (s.displaySchedule && typeof s.displaySchedule === "object") {
-      setDisplaySchedule((prev) => {
-        const next = { ...prev, ...s.displaySchedule };
-        saveDisplaySchedule(next);
         return next;
       });
     }
@@ -523,7 +453,6 @@ function App() {
       settings: buildFullWWSettings(),
       presentation,
       themeColors,
-      teamMembers,
     };
   }
 
@@ -609,12 +538,18 @@ function App() {
       template: templateId,
       duration: intervalSeconds || 20,
       title:
-        templateId === "weather-detail"
+        templateId === "weather-detail" ||
+        templateId === "image" ||
+        templateId === "slideshow" ||
+        templateId === "photo-clock" ||
+        templateId === "clock-hub" ||
+        templateId === "clock-analog" ||
+        templateId === "calendar"
           ? ""
           : templateId === "title"
             ? "<groet>"
             : "Nieuwe dia",
-      subtitle: templateId === "title" ? "Welkom bij WachtWijs" : "",
+      subtitle: templateId === "title" ? "Welkom bij Renev View" : "",
       titleAlign: "bottom-left",
       body:
         templateId === "text"
@@ -623,12 +558,24 @@ function App() {
       bullets: [],
       image: "",
       showImage: false,
-      imageFit: "contain",
+      imageFit: templateId === "slideshow" ? "cover" : "contain",
+      imageBg: "#000000",
       imageRotation: 0,
+      images: [],
+      slideshowInterval: 8,
+      slideshowTransition: "fade",
+      slideshowShuffle: false,
+      clockStyle: "graphic",
       caption: "",
       imagePosition: "right",
-      location: templateId === "weather-detail" ? "Amsterdam" : "",
-      country: templateId === "weather-detail" ? "Nederland" : "",
+      location:
+        templateId === "weather-detail" || templateId === "clock-hub"
+          ? "Amsterdam"
+          : "",
+      country:
+        templateId === "weather-detail" || templateId === "clock-hub"
+          ? "Nederland"
+          : "",
       useFahrenheit: false,
       watchColor: "",
       watchSecondColor: "",
@@ -781,6 +728,7 @@ function App() {
 
   useEffect(() => {
     function showTopToolbarWithTimer() {
+      if (inlineEditActiveRef.current) return;
       topToolbarVisibleRef.current = true;
       setTopToolbarVisible(true);
       if (topIdleTimerRef.current) {
@@ -824,6 +772,10 @@ function App() {
 
     let lastMouseMoveTs = 0;
     function handleMouseMove(e) {
+      if (inlineEditActiveRef.current) {
+        if (topToolbarVisibleRef.current) hideTopToolbar();
+        return;
+      }
       const now = performance.now();
       if (now - lastMouseMoveTs < 100) return;
       lastMouseMoveTs = now;
@@ -835,39 +787,19 @@ function App() {
       } else {
         hideTopToolbar();
       }
-
-      const isInSidebar = Boolean(
-        e.target.closest?.(".settings-sidebar, .editor-sidebar")
-      );
-      if (isInSidebar && !leftToolbarVisibleRef.current && e.clientX > 8) {
-        hideLeftToolbar();
-      } else {
-        const leftThreshold = leftToolbarVisibleRef.current
-          ? LEFT_KEEP_OPEN_PX
-          : isInSidebar
-            ? 8
-            : LEFT_OPEN_EDGE_PX;
-        if (e.clientX <= leftThreshold) {
-          showLeftToolbarWithTimer();
-        } else {
-          hideLeftToolbar();
-        }
-      }
     }
 
     function handleMouseLeave(e) {
-      // Als de muis tegen de uiterste bovenrand of linkerrand van het borderless
+      if (inlineEditActiveRef.current) {
+        if (topToolbarVisibleRef.current) hideTopToolbar();
+        return;
+      }
+      // Als de muis tegen de uiterste bovenrand van het borderless
       // Windows-venster zit, vangt Windows de resize-rand op en vuurt mouseleave.
       if (typeof e.clientY === "number" && e.clientY <= TOP_OPEN_EDGE_PX) {
         showTopToolbarWithTimer();
       } else {
         hideTopToolbar();
-      }
-
-      if (typeof e.clientX === "number" && e.clientX <= LEFT_OPEN_EDGE_PX) {
-        showLeftToolbarWithTimer();
-      } else {
-        hideLeftToolbar();
       }
     }
 
@@ -886,7 +818,7 @@ function App() {
   }, []);
 
   async function handleClose() {
-    if (!window.__TAURI__) {
+    if (!isTauriEnv()) {
       try {
         await fetch("/api/window?action=close");
       } catch { }
@@ -905,7 +837,7 @@ function App() {
   }
 
   async function handleMaximize() {
-    if (!window.__TAURI__) {
+    if (!isTauriEnv()) {
       try {
         await fetch("/api/window?action=maximize");
       } catch { }
@@ -921,7 +853,7 @@ function App() {
   }
 
   async function handleMinimize() {
-    if (!window.__TAURI__) {
+    if (!isTauriEnv()) {
       try {
         await fetch("/api/window?action=minimize");
       } catch { }
@@ -937,7 +869,7 @@ function App() {
   }
 
   async function handleFullscreen() {
-    if (!window.__TAURI__) {
+    if (!isTauriEnv()) {
       try {
         await fetch("/api/window?action=fullscreen");
       } catch { }
@@ -966,6 +898,170 @@ function App() {
   }
 
   const [inlineEditMode, setInlineEditMode] = useState(false);
+  const [haSettingsOpen, setHaSettingsOpen] = useState(false);
+  const [haReloadNonce, setHaReloadNonce] = useState(0);
+  const [haConnected, setHaConnected] = useState(false);
+  const [haViewMode, setHaViewMode] = useState(() => {
+    try {
+      return localStorage.getItem("wachtwijs_ha_view_mode") === "native" ? "native" : "web";
+    } catch {
+      return "web";
+    }
+  });
+  function handleChangeHaViewMode(mode) {
+    setHaViewMode(mode);
+    try {
+      localStorage.setItem("wachtwijs_ha_view_mode", mode);
+    } catch {}
+  }
+
+  const [haSelectedRoomId, setHaSelectedRoomId] = useState("all");
+  const [haHiddenEntities, setHaHiddenEntities] = useState(() => loadHaHiddenEntities());
+  const [haRoomsMeta, setHaRoomsMeta] = useState({
+    rooms: [],
+    totalVisibleCount: 0,
+    hiddenCount: 0,
+  });
+
+  function handleHideHaEntity(entityId) {
+    setHaHiddenEntities((prev) => {
+      if (prev.includes(entityId)) return prev;
+      const next = [...prev, entityId];
+      saveHaHiddenEntities(next);
+      return next;
+    });
+  }
+
+  function handleUnhideHaEntity(entityId) {
+    setHaHiddenEntities((prev) => {
+      const next = prev.filter((id) => id !== entityId);
+      saveHaHiddenEntities(next);
+      return next;
+    });
+  }
+
+  const [idleReturnSeconds, setIdleReturnSeconds] = useState(() => {
+    try {
+      const v = Number(localStorage.getItem("wachtwijs_idle_return_sec"));
+      return v > 0 ? v : 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  function handleChangeIdleReturnSeconds(sec) {
+    const val = Math.max(0, Number(sec) || 0);
+    setIdleReturnSeconds(val);
+    try {
+      localStorage.setItem("wachtwijs_idle_return_sec", String(val));
+    } catch {}
+  }
+  const [installedApps, setInstalledApps] = useState(() => loadInstalledApps());
+  const [customApps, setCustomApps] = useState(() => loadCustomApps());
+  const [storeWebOverrides, setStoreWebOverrides] = useState(() => loadStoreWebOverrides());
+  const [webSettingsOpen, setWebSettingsOpen] = useState(false);
+  const [webReloadNonce, setWebReloadNonce] = useState(0);
+
+  function handleInstallApp(appId) {
+    setInstalledApps((prev) => {
+      if (prev.includes(appId)) return prev;
+      const next = [...prev, appId];
+      saveInstalledApps(next);
+      return next;
+    });
+  }
+
+  function handleUninstallApp(appId) {
+    setInstalledApps((prev) => {
+      const next = prev.filter((id) => id !== appId);
+      saveInstalledApps(next);
+      return next;
+    });
+    if (
+      (appId === "home-assistant" && activePage === "home-assistant") ||
+      activePage === `web:${appId}`
+    ) {
+      if (activePage === `web:${appId}` && isTauriEnv()) {
+        invoke("web_webview_reset").catch(() => {});
+      }
+      setActivePage("store");
+    }
+  }
+
+  function handleUpdateStoreWebOverride(appId, patch) {
+    setStoreWebOverrides((prev) => {
+      const next = {
+        ...prev,
+        [appId]: { ...(prev[appId] || {}), ...patch },
+      };
+      saveStoreWebOverrides(next);
+      return next;
+    });
+  }
+
+  function handleAddCustomApp(appData) {
+    const id = `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const nextApp = { id, ...appData };
+    setCustomApps((prev) => {
+      const next = [...prev, nextApp];
+      saveCustomApps(next);
+      return next;
+    });
+  }
+
+  function handleUpdateCustomApp(id, patch) {
+    setCustomApps((prev) => {
+      const next = prev.map((a) => (a.id === id ? { ...a, ...patch } : a));
+      saveCustomApps(next);
+      return next;
+    });
+  }
+
+  function handleDeleteCustomApp(id) {
+    setCustomApps((prev) => {
+      const next = prev.filter((a) => a.id !== id);
+      saveCustomApps(next);
+      return next;
+    });
+    if (activePage === `custom:${id}`) {
+      if (isTauriEnv()) {
+        invoke("web_webview_reset").catch(() => {});
+      }
+      setActivePage("store");
+    }
+  }
+
+  const activeCustomApp = activePage.startsWith("custom:")
+    ? customApps.find((a) => `custom:${a.id}` === activePage) || null
+    : null;
+  const activeStoreWebApp = (() => {
+    if (!activePage.startsWith("web:")) return null;
+    const id = activePage.slice("web:".length);
+    if (!installedApps.includes(id)) return null;
+    const base = STORE_APPS.find((a) => a.id === id && a.kind === "web");
+    if (!base) return null;
+    const ov = storeWebOverrides[id];
+    return ov ? { ...base, ...ov } : base;
+  })();
+  const activeWebApp = activeCustomApp || activeStoreWebApp;
+  const activeWebIsCatalog = Boolean(activeStoreWebApp);
+
+  useEffect(() => {
+    if (!activeWebApp && isTauriEnv()) {
+      invoke("web_webview_set_visible", { visible: false }).catch(() => {});
+    }
+  }, [activeWebApp]);
+  inlineEditActiveRef.current = activePage === "home" && inlineEditMode;
+
+  useEffect(() => {
+    if (!(activePage === "home" && inlineEditMode)) return;
+    topToolbarVisibleRef.current = false;
+    setTopToolbarVisible(false);
+    if (topIdleTimerRef.current) {
+      clearTimeout(topIdleTimerRef.current);
+      topIdleTimerRef.current = null;
+    }
+  }, [activePage, inlineEditMode]);
 
   useEffect(() => {
     if (activePage !== "home") return;
@@ -989,15 +1085,6 @@ function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [inlineEditMode, activePage, presentation?.slides]);
-
-  function handleSlidesApp() {
-    setActivePage("home");
-    setInlineEditMode((prev) => !prev);
-  }
-
-  function handleSidebarApp() {
-    setActivePage((prev) => (prev === "sidebar-app" ? "home" : "sidebar-app"));
-  }
 
   function handleWeatherApp() {
     setActivePage((prev) => (prev === "weather-app" ? "home" : "weather-app"));
@@ -1058,9 +1145,10 @@ function App() {
 
   async function handleScreenMouseDown(e) {
     if (e.button !== 0 || e.detail > 1) return;
+    if (e.clientY >= window.innerHeight - 80) return;
     if (
       e.target.closest(
-        ".content-box, .slide-image-box, .right-sidebar-box, .right-sidebar-qr-box, .editor-url-box, .toolbar, .settings-sidebar, .editor-sidebar, .editor-right-toolbar, .slide-progress-box, button, input, textarea, a"
+        ".content-box, .slide-image-box, .right-sidebar-box, .right-sidebar-qr-box, .editor-url-box, .toolbar, .settings-sidebar, .editor-sidebar, .editor-right-toolbar, .slide-progress-box, .bottom-dock-row, .slide-nav-dock, .bottom-dock-app-btn, .home-edit-card-actions, .ww-sheet-backdrop, .ww-sheet-panel, button, input, textarea, a"
       )
     )
       return;
@@ -1074,50 +1162,9 @@ function App() {
   }
 
   const [needsWebInstall, setNeedsWebInstall] = useState(false);
-  const touchSwipeRef = useRef(null);
   const [installBusy, setInstallBusy] = useState(false);
   const [installLoaderExiting, setInstallLoaderExiting] = useState(false);
   const [perfSettings, setPerfSettings] = useState(() => loadPerfSettings());
-  const [displaySchedule, setDisplaySchedule] = useState(() => loadDisplaySchedule());
-  const [displaySleeping, setDisplaySleeping] = useState(false);
-
-  function handleChangeDisplaySchedule(patch) {
-    setDisplaySchedule((prev) => {
-      const next = { ...prev, ...patch };
-      saveDisplaySchedule(next);
-      return next;
-    });
-  }
-
-  useEffect(() => {
-    if (!displaySchedule?.enabled) {
-      if (displaySleeping) {
-        setDisplaySleeping(false);
-        if (isTauriEnv()) invoke("set_display_power", { on: true }).catch(() => { });
-      }
-      return;
-    }
-    function evaluateSchedule() {
-      const now = new Date();
-      const jsDay = now.getDay();
-      const dayNum = jsDay === 0 ? 7 : jsDay;
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      const cur = `${hh}:${mm}`;
-      const onT = displaySchedule.onTime || "08:00";
-      const offT = displaySchedule.offTime || "18:00";
-      const activeDay = (displaySchedule.days || []).includes(dayNum);
-      const inWindow = onT <= offT ? cur >= onT && cur < offT : cur >= onT || cur < offT;
-      const shouldBeOn = activeDay && inWindow;
-      setDisplaySleeping(!shouldBeOn);
-      if (isTauriEnv()) {
-        invoke("set_display_power", { on: shouldBeOn }).catch(() => { });
-      }
-    }
-    evaluateSchedule();
-    const id = setInterval(evaluateSchedule, 30000);
-    return () => clearInterval(id);
-  }, [displaySchedule, displaySleeping]);
 
   function handleChangePerfSettings(patch) {
     setPerfSettings((prev) => {
@@ -1155,11 +1202,7 @@ function App() {
   const [configuredEditorDomain, setConfiguredEditorDomain] = useState("");
   const [configuredPlayerDomain, setConfiguredPlayerDomain] = useState("");
   const [configuredQrDomain, setConfiguredQrDomain] = useState("");
-  const editorHost =
-    isEditorHost() ||
-    (Boolean(configuredEditorDomain) &&
-      typeof window !== "undefined" &&
-      window.location.hostname.toLowerCase() === configuredEditorDomain.toLowerCase());
+  const editorHost = true;
   const [directPlayerToken] = useState(
     () =>
       (typeof window !== "undefined"
@@ -1210,9 +1253,7 @@ function App() {
     return () => window.removeEventListener("resize", updateScale);
   }, [betaUi, activePage, inlineEditMode]);
 
-  const [appMode, setAppModeState] = useState(() =>
-    directPlayerToken || isPlayerHost ? "player" : "full"
-  );
+  const [appMode, setAppModeState] = useState("full");
   const [deviceAuth, setDeviceAuthState] = useState(() =>
     directPlayerToken
       ? { deviceToken: directPlayerToken, paired: true, directLink: true }
@@ -1223,8 +1264,8 @@ function App() {
   const cloudUpdatedAtRef = useRef(0);
   const publishRef = useRef(null);
   const [editorToken, setEditorTokenState] = useState(() => getEditorToken());
-  const [editorUser, setEditorUser] = useState(null);
-  const [needsSetup, setNeedsSetup] = useState(null);
+  const [editorUser, setEditorUser] = useState({ id: "local", email: "lokaal@wachtwijs.nl" });
+  const [needsSetup, setNeedsSetup] = useState(false);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authPasswordConfirm, setAuthPasswordConfirm] = useState("");
@@ -1244,6 +1285,261 @@ function App() {
   const [pairNameInput, setPairNameInput] = useState("");
   const [cloudStatus, setCloudStatus] = useState("");
   const [bottomSheetMode, setBottomSheetMode] = useState(null);
+  const [appMenuOpen, setAppMenuOpen] = useState(false);
+  const [appSheetPulling, setAppSheetPulling] = useState(false);
+  const appSheetControllerRef = useRef(null);
+  const [appWidgetsEditOpen, setAppWidgetsEditOpen] = useState(false);
+  const [haEntitiesList, setHaEntitiesList] = useState([]);
+  const [appDragKey, setAppDragKey] = useState(null);
+  const appDragSuppressClickRef = useRef(false);
+  const [appMenuOrder, setAppMenuOrder] = useState(() => {
+    try {
+      const raw = localStorage.getItem("wachtwijs_app_menu_order");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+  const appMenuOrderRef = useRef(appMenuOrder);
+  appMenuOrderRef.current = appMenuOrder;
+
+  function startAppGridPointerDrag(e, key, currentKeys) {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    if (e.target.closest("input, textarea, select")) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const pointerId = e.pointerId;
+    let moved = false;
+    let liveKeys = [...currentKeys];
+
+    const onMove = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      if (!moved) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 8) return;
+        moved = true;
+        appDragSuppressClickRef.current = true;
+        setAppDragKey(key);
+      }
+      const els = document.elementsFromPoint(ev.clientX, ev.clientY);
+      const targetEl = els.find((el) => el.dataset && el.dataset.appGridKey);
+      const targetKey = targetEl?.dataset?.appGridKey;
+      if (targetKey && targetKey !== key) {
+        const fromIdx = liveKeys.indexOf(key);
+        const toIdx = liveKeys.indexOf(targetKey);
+        if (fromIdx !== -1 && toIdx !== -1) {
+          const next = [...liveKeys];
+          const [item] = next.splice(fromIdx, 1);
+          next.splice(toIdx, 0, item);
+          liveKeys = next;
+          setAppMenuOrder(next);
+        }
+      }
+    };
+
+    const onEnd = (ev) => {
+      if (ev.type !== "blur" && ev.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("blur", onEnd);
+      setAppDragKey(null);
+      if (moved) {
+        try {
+          localStorage.setItem("wachtwijs_app_menu_order", JSON.stringify(liveKeys));
+        } catch {}
+        setTimeout(() => {
+          appDragSuppressClickRef.current = false;
+        }, 40);
+      } else {
+        appDragSuppressClickRef.current = false;
+      }
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerup", onEnd, { passive: true });
+    window.addEventListener("pointercancel", onEnd, { passive: true });
+    window.addEventListener("blur", onEnd);
+  }
+  const [appMenuWidgets, setAppMenuWidgets] = useState(() => {
+    try {
+      const raw = localStorage.getItem("wachtwijs_app_menu_widgets");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [{ id: "app-w-clock", type: "clock" }];
+  });
+
+  function saveAppMenuWidgets(next) {
+    setAppMenuWidgets(next);
+    try {
+      localStorage.setItem("wachtwijs_app_menu_widgets", JSON.stringify(next));
+    } catch {}
+  }
+
+  useEffect(() => {
+    if (!appMenuOpen) setAppWidgetsEditOpen(false);
+  }, [appMenuOpen]);
+
+  useEffect(() => {
+    if (!appWidgetsEditOpen || !isTauriEnv()) return;
+    let cancelled = false;
+    async function loadHaEntities() {
+      try {
+        const raw = localStorage.getItem("wachtwijs_ha_config");
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (!cfg?.url || !cfg?.token) return;
+        const res = await invoke("ha_fetch_rooms", { url: cfg.url, token: cfg.token });
+        if (cancelled) return;
+        const allowed = new Set(["light", "switch", "fan", "input_boolean", "scene", "script", "climate"]);
+        const list = (res?.states || [])
+          .filter((s) => s?.entity_id && allowed.has(s.entity_id.split(".")[0]))
+          .sort((a, b) =>
+            (a.attributes?.friendly_name || a.entity_id).localeCompare(
+              b.attributes?.friendly_name || b.entity_id,
+              "nl"
+            )
+          );
+        setHaEntitiesList(list);
+      } catch {}
+    }
+    loadHaEntities();
+    return () => {
+      cancelled = true;
+    };
+  }, [appWidgetsEditOpen]);
+
+  useEffect(() => {
+    if (!idleReturnSeconds || idleReturnSeconds <= 0) return;
+    if (activePage !== "home" || inlineEditMode || appMenuOpen || bottomSheetMode) return;
+    if (currentSlideIndex === 0) return;
+
+    let timer = null;
+    const resetTimer = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setCurrentSlideIndex(0);
+      }, idleReturnSeconds * 1000);
+    };
+
+    resetTimer();
+    const events = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    return () => {
+      if (timer) clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [idleReturnSeconds, activePage, inlineEditMode, appMenuOpen, bottomSheetMode, currentSlideIndex]);
+
+  useEffect(() => {
+    if (!appMenuOpen) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape") {
+        setAppMenuOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [appMenuOpen]);
+
+  useEffect(() => {
+    if (!inlineEditMode || bottomSheetMode) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape") {
+        setInlineEditMode(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [inlineEditMode, bottomSheetMode]);
+
+  useEffect(() => {
+    if (appMenuOpen || inlineEditMode || bottomSheetMode || installHost) return;
+    let st = null;
+    let suppressClick = false;
+    function onPointerDown(e) {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target.closest?.("button, a, input, textarea, select, [contenteditable='true']")) return;
+      if (e.clientY <= 40) return;
+      const onHome = activePage === "home";
+      const inBottomZone =
+        e.clientY >= window.innerHeight - 80 ||
+        Boolean(e.target.closest?.(".bottom-dock-row"));
+      if (!onHome && !inBottomZone) return;
+      suppressClick = false;
+      st = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        cancelled: false,
+        samples: [{ y: e.clientY, t: performance.now() }],
+      };
+    }
+    function onPointerMove(e) {
+      if (!st || st.id !== e.pointerId || st.cancelled) return;
+      const dx = e.clientX - st.startX;
+      const dy = e.clientY - st.startY;
+      if (!st.active) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+          st.cancelled = true;
+          return;
+        }
+        if (dy < -8 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          st.active = true;
+          suppressClick = true;
+          setAppSheetPulling(true);
+          appSheetControllerRef.current?.beginPullUp?.();
+        } else {
+          return;
+        }
+      }
+      const now = performance.now();
+      st.samples.push({ y: e.clientY, t: now });
+      while (st.samples.length > 2 && now - st.samples[0].t > 100) {
+        st.samples.shift();
+      }
+      appSheetControllerRef.current?.updatePullUp?.(-dy);
+    }
+    function onPointerEnd(e) {
+      if (!st || st.id !== e.pointerId) return;
+      const cur = st;
+      st = null;
+      if (!cur.active) return;
+      let vy = 0;
+      if (cur.samples.length >= 2) {
+        const first = cur.samples[0];
+        const last = cur.samples[cur.samples.length - 1];
+        const dt = Math.max(0.016, (last.t - first.t) / 1000);
+        vy = (last.y - first.y) / dt;
+      }
+      setAppSheetPulling(false);
+      appSheetControllerRef.current?.endPullUp?.(vy);
+    }
+    function onClickCapture(e) {
+      if (suppressClick) {
+        suppressClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerup", onPointerEnd, { passive: true });
+    window.addEventListener("pointercancel", onPointerEnd, { passive: true });
+    window.addEventListener("click", onClickCapture, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerEnd);
+      window.removeEventListener("pointercancel", onPointerEnd);
+      window.removeEventListener("click", onClickCapture, true);
+    };
+  }, [activePage, appMenuOpen, inlineEditMode, bottomSheetMode, installHost]);
   const wwImportInputRef = useRef(null);
   const [activeDeviceTab, setActiveDeviceTab] = useState("share");
   const [editorScreenReady, setEditorScreenReady] = useState(false);
@@ -1261,21 +1557,6 @@ function App() {
     const id = setTimeout(() => setAutoPlayerSec((s) => s - 1), 1000);
     return () => clearTimeout(id);
   }, [editorHost, needsWebInstall, installBusy, autoPlayerSec]);
-
-  // Pre-cache video/YouTube/Vimeo slides in Tauri
-  useEffect(() => {
-    const invokeFn = typeof window !== "undefined" ? window.__TAURI__?.core?.invoke : null;
-    if (!invokeFn) return;
-    const list = presentation?.slides || [];
-    for (const s of list) {
-      if (s?.template === "video" || s?.template === "youtube" || s?.template === "vimeo") {
-        const u = (s.videoUrl || s.link || "").trim();
-        if (u) {
-          invokeFn("ensure_local_video", { url: u }).catch(() => { });
-        }
-      }
-    }
-  }, [presentation]);
 
   // Player: sync presentatie elke 15s (1 Editor, 1 Player)
   useEffect(() => {
@@ -1378,71 +1659,10 @@ function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editorHost, editorScreenReady]);
-  // Editor: sessie & presentatie ophalen
+  // Editor: lokaal direct gereed zonder cloud-auth
   useEffect(() => {
-    if (!editorHost || !editorToken) {
-      setEditorUser(null);
-      setEditorScreenReady(false);
-      return;
-    }
-    let cancelled = false;
-    async function loadEditor() {
-      try {
-        const me = await apiFetch("/api/auth/me", {
-          headers: { authorization: `Bearer ${editorToken}` },
-        });
-        if (cancelled) return;
-        setEditorUser(me.user);
-        try {
-          const res = await apiFetch("/api/editor/presentation", {
-            headers: { authorization: `Bearer ${editorToken}` },
-          });
-          if (cancelled) return;
-          if (res?.ww) {
-            if (res.ww.presentation) {
-              savePresentation(res.ww.presentation);
-            } else if (Array.isArray(res.ww.slides)) {
-              savePresentation(parseWWContent(JSON.stringify(res.ww), "cloud.ww"));
-            } else {
-              savePresentation(DEFAULT_PRESENTATION);
-            }
-            if (res.ww.settings) {
-              applyFullWWSettings(res.ww.settings);
-            } else if (res.ww.themeColors) {
-              setThemeColors(res.ww.themeColors);
-            }
-          } else {
-            savePresentation(DEFAULT_PRESENTATION);
-          }
-        } catch {
-          savePresentation(DEFAULT_PRESENTATION);
-        }
-        if (!cancelled) {
-          setCurrentSlideIndex(0);
-          setHasUnsavedChanges(false);
-          setEditorScreenReady(true);
-          apiFetch("/api/update/status", {
-            headers: { authorization: `Bearer ${editorToken}` },
-          })
-            .then((u) => {
-              if (!cancelled) setUpdateInfo(u);
-            })
-            .catch(() => {});
-        }
-      } catch {
-        if (!cancelled) {
-          setEditorToken("");
-          setEditorTokenState("");
-          setEditorUser(null);
-          setEditorScreenReady(false);
-        }
-      }
-    }
-    loadEditor();
-    return () => {
-      cancelled = true;
-    };
-  }, [editorHost, editorToken]);
+    setEditorScreenReady(true);
+  }, []);
 
   useEffect(() => {
     function onOnline() {
@@ -1761,35 +1981,7 @@ function App() {
     return <QrLandingPage fontMode={fontMode} />;
   }
 
-  if (editorHost && !editorUser) {
-    return (
-      <EditorAuthGate
-        fontMode={fontMode}
-        needsSetup={needsSetup}
-        authEmail={authEmail}
-        setAuthEmail={setAuthEmail}
-        authPassword={authPassword}
-        setAuthPassword={setAuthPassword}
-        authPasswordConfirm={authPasswordConfirm}
-        setAuthPasswordConfirm={setAuthPasswordConfirm}
-        setupEditorDomain={setupEditorDomain}
-        setSetupEditorDomain={setSetupEditorDomain}
-        setupPlayerDomain={setupPlayerDomain}
-        setSetupPlayerDomain={setSetupPlayerDomain}
-        githubOwner={githubOwner}
-        setGithubOwner={setGithubOwner}
-        githubRepo={githubRepo}
-        setGithubRepo={setGithubRepo}
-        githubToken={githubToken}
-        setGithubToken={setGithubToken}
-        authError={authError}
-        authBusy={authBusy}
-        onSubmit={handleEditorAuthSubmit}
-      />
-    );
-  }
-
-  const isPlayerOnly = !editorHost;
+  const isPlayerOnly = false;
 
   return (
     <div
@@ -1797,32 +1989,11 @@ function App() {
       data-font={fontMode}
       data-reduce-animations={perfSettings.reduceAnimations ? "true" : "false"}
       data-low-effects={perfSettings.lowEffects ? "true" : "false"}
-      data-beta-ui={betaUi && activePage === "home" && inlineEditMode ? "true" : "false"}
+      data-beta-ui="false"
+      data-home-edit={activePage === "home" && inlineEditMode ? "true" : "false"}
       data-slide-locked="false"
       style={{ ...screenThemeStyle, "--beta-scale": betaScale }}
       onMouseDown={handleScreenMouseDown}
-      onTouchStart={(e) => {
-        if (activePage !== "home" || bottomSheetMode || e.touches.length !== 1) return;
-        touchSwipeRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      }}
-      onTouchEnd={(e) => {
-        const start = touchSwipeRef.current;
-        touchSwipeRef.current = null;
-        if (!start || activePage !== "home" || bottomSheetMode || e.changedTouches.length !== 1) return;
-        const dx = e.changedTouches[0].clientX - start.x;
-        const dy = e.changedTouches[0].clientY - start.y;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-          const activeList = !inlineEditMode && slides.some((s) => !s.hidden) ? slides.filter((s) => !s.hidden) : slides;
-          const count = activeList.length;
-          if (count > 1) {
-            if (dx < 0) {
-              setCurrentSlideIndex((prev) => (prev + 1) % count);
-            } else {
-              setCurrentSlideIndex((prev) => (prev - 1 + count) % count);
-            }
-          }
-        }
-      }}
     >
       {autoUpdating && (
         <BootSplash
@@ -1840,333 +2011,93 @@ function App() {
           ].filter(Boolean)}
         />
       )}
-      {!isPlayerOnly && !installHost && (
-        <header className={`toolbar top-toolbar ${editorHost || topToolbarVisible ? "visible" : ""}`}>
-          <input
-            ref={wwImportInputRef}
-            type="file"
-            accept=".ww,.json,application/json"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              const reader = new FileReader();
-              reader.onload = (ev) => {
-                handleLoadWWFile(String(ev.target?.result || ""), file.name);
-              };
-              reader.readAsText(file);
-              e.target.value = "";
-            }}
-          />
-          {editorHost ? (
-            <>
-              <div className="toolbar-status-group">
+      {!isPlayerOnly && !installHost && !(activePage === "home" && inlineEditMode) && (
+        <header
+          className={`toolbar top-toolbar ${topToolbarVisible ? "visible" : ""}`}
+          data-tauri-drag-region
+          onMouseDown={async (e) => {
+            if (e.button !== 0 || e.detail > 1) return;
+            if (e.target !== e.currentTarget) return;
+            if (!isTauriEnv()) return;
+            try {
+              await getCurrentWindow().startDragging();
+            } catch {
+              try {
+                await invoke("window_action", { action: "drag" });
+              } catch { }
+            }
+          }}
+        >
+          <div className="toolbar-status-group">
+            {!isOnline && (
+              <span
+                className="toolbar-btn toolbar-circle-offline"
+                title="Offline (geen internetverbinding)"
+                aria-label="Offline"
+              >
+                <span className="material-symbols-rounded" aria-hidden="true">
+                  cloud_off
+                </span>
+              </span>
+            )}
+          </div>
+          <div className="toolbar-group">
+            <button
+              type="button"
+              className="toolbar-btn"
+              title="Volledig scherm"
+              aria-label="Volledig scherm"
+              onClick={handleFullscreen}
+            >
+              <span className="material-symbols-rounded" aria-hidden="true">
+                fullscreen
+              </span>
+            </button>
+
+            {isTauriEnv() && (
+              <>
                 <button
                   type="button"
                   className="toolbar-btn"
-                  title="Uitloggen"
-                  aria-label="Uitloggen"
-                  onClick={() => void handleEditorLogout()}
+                  title="Minimaliseren"
+                  aria-label="Minimaliseren"
+                  onClick={handleMinimize}
                 >
                   <span className="material-symbols-rounded" aria-hidden="true">
-                    logout
+                    remove
                   </span>
-                </button>
-              </div>
-              <div className="toolbar-group">
-                {updateInfo?.configured && updateInfo?.updateAvailable && (
-                  <button
-                    type="button"
-                    className="toolbar-btn"
-                    disabled={updateBusy}
-                    title={`Update beschikbaar (${updateInfo.aheadBy} commits achter)`}
-                    aria-label="Nu updaten"
-                    onClick={async () => {
-                      if (updateBusy) return;
-                      setUpdateBusy(true);
-                      setCloudStatus("Update starten...");
-                      try {
-                        const res = await apiFetch("/api/update/sync", {
-                          method: "POST",
-                          headers: { authorization: `Bearer ${editorToken}` },
-                        });
-                        setCloudStatus(res.message || "Update gestart!");
-                        setUpdateInfo((prev) => (prev ? { ...prev, updateAvailable: false } : prev));
-                      } catch (err) {
-                        setCloudStatus(err?.message || "Updaten mislukt");
-                      } finally {
-                        setUpdateBusy(false);
-                      }
-                    }}
-                    style={{
-                      width: "auto",
-                      padding: "0 12px",
-                      gap: 6,
-                      fontFamily: "inherit",
-                      fontWeight: 600,
-                      fontSize: 13,
-                      background: "#38bdf8",
-                      color: "#0f172a",
-                    }}
-                  >
-                    <span className="material-symbols-rounded" aria-hidden="true">
-                      system_update_alt
-                    </span>
-                    <span>{updateBusy ? "Updaten..." : "Nu updaten"}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="toolbar-btn"
-                  disabled={isSaving}
-                  title={isSaving ? "Bezig met opslaan..." : hasUnsavedChanges ? "Wijzigingen opslaan (Ctrl+S)" : "Opgeslagen in de cloud"}
-                  aria-label="Opslaan"
-                  onClick={() => void handlePublishToScreen()}
-                  style={{
-                    width: "auto",
-                    padding: "0 14px",
-                    gap: 6,
-                    fontFamily: "inherit",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    background: hasUnsavedChanges ? "#ffffff" : undefined,
-                    color: hasUnsavedChanges ? "#111111" : undefined,
-                    opacity: isSaving ? 0.7 : 1,
-                  }}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    {isSaving ? "sync" : hasUnsavedChanges ? "save" : "cloud_done"}
-                  </span>
-                  <span>{isSaving ? "Opslaan..." : hasUnsavedChanges ? "Opslaan" : "Opgeslagen"}</span>
                 </button>
 
                 <button
                   type="button"
                   className="toolbar-btn"
-                  title=".ww importeren"
-                  aria-label=".ww importeren"
-                  onClick={() => wwImportInputRef.current?.click()}
+                  title="Maximaliseren"
+                  aria-label="Maximaliseren"
+                  onClick={handleMaximize}
                 >
                   <span className="material-symbols-rounded" aria-hidden="true">
-                    upload_file
+                    crop_square
                   </span>
                 </button>
-                <button
-                  type="button"
-                  className="toolbar-btn"
-                  title=".ww exporteren"
-                  aria-label=".ww exporteren"
-                  onClick={handleExportWW}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    download
-                  </span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="toolbar-status-group">
-                {!isOnline && (
-                  <span
-                    className="toolbar-btn toolbar-circle-offline"
-                    title="Offline (geen internetverbinding)"
-                    aria-label="Offline"
-                  >
-                    <span className="material-symbols-rounded" aria-hidden="true">
-                      cloud_off
-                    </span>
-                  </span>
-                )}
-                {updateAvailable && (
-                  <button
-                    type="button"
-                    className="toolbar-btn toolbar-circle-update"
-                    title="Update beschikbaar"
-                    aria-label="Update beschikbaar"
-                    onClick={() => {
-                      setActiveSettingsTab("updates");
-                      setActivePage("settings");
-                    }}
-                  >
-                    <span className="material-symbols-rounded" aria-hidden="true">
-                      update
-                    </span>
-                  </button>
-                )}
-              </div>
-              <div className="toolbar-group">
-                {inlineEditMode && (
-                  <>
-                    <button
-                      type="button"
-                      className="toolbar-btn"
-                      title=".ww importeren"
-                      aria-label=".ww importeren"
-                      onClick={() => wwImportInputRef.current?.click()}
-                    >
-                      <span className="material-symbols-rounded" aria-hidden="true">
-                        upload_file
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="toolbar-btn"
-                      title=".ww exporteren"
-                      aria-label=".ww exporteren"
-                      onClick={handleExportWW}
-                    >
-                      <span className="material-symbols-rounded" aria-hidden="true">
-                        download
-                      </span>
-                    </button>
-                  </>
-                )}
 
                 <button
                   type="button"
                   className="toolbar-btn"
-                  title="Volledig scherm"
-                  onClick={handleFullscreen}
+                  title="Sluiten"
+                  aria-label="Sluiten"
+                  onClick={handleClose}
                 >
                   <span className="material-symbols-rounded" aria-hidden="true">
-                    fullscreen
+                    close
                   </span>
                 </button>
-
-                {Boolean(window.__TAURI__) && (
-                  <>
-                    <button
-                      type="button"
-                      className="toolbar-btn"
-                      title="Minimaliseren"
-                      onClick={handleMinimize}
-                    >
-                      <span className="material-symbols-rounded" aria-hidden="true">
-                        remove
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="toolbar-btn"
-                      title="Maximaliseren"
-                      onClick={handleMaximize}
-                    >
-                      <span className="material-symbols-rounded" aria-hidden="true">
-                        crop_square
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="toolbar-btn"
-                      title="Sluiten"
-                      onClick={handleClose}
-                    >
-                      <span className="material-symbols-rounded" aria-hidden="true">
-                        close
-                      </span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </header>
       )}
 
       <div className="workspace-row">
-        {!isPlayerOnly && !installHost && (
-          <aside className={`toolbar left-toolbar ${leftToolbarVisible ? "visible" : ""}`}>
-            <div className="toolbar-group app-dock-group">
-              <div className={`app-dock-item ${activePage === "slides-editor" ? "is-open" : ""}`}>
-                <button
-                  type="button"
-                  className="toolbar-btn settings-logo-btn"
-                  title="Dia's"
-                  onClick={handleSlidesApp}
-                >
-                  <img
-                    src={slidesAppLogo}
-                    alt="Dia's"
-                    className="settings-logo-img"
-                  />
-                </button>
-                <span className="app-open-indicator" aria-hidden="true" />
-              </div>
-
-              <div className={`app-dock-item ${activePage === "sidebar-app" ? "is-open" : ""}`}>
-                <button
-                  type="button"
-                  className="toolbar-btn settings-logo-btn"
-                  title="Sidebar"
-                  onClick={handleSidebarApp}
-                >
-                  <img
-                    src={sidebarAppLogo}
-                    alt="Sidebar"
-                    className="settings-logo-img"
-                  />
-                </button>
-                <span className="app-open-indicator" aria-hidden="true" />
-              </div>
-
-              <div className={`app-dock-item ${activePage === "settings" ? "is-open" : ""}`}>
-                <button
-                  type="button"
-                  className="toolbar-btn settings-logo-btn"
-                  title="Instellingen"
-                  onClick={handleSettings}
-                >
-                  <img
-                    src={settingsAppLogo}
-                    alt="Instellingen"
-                    className="settings-logo-img"
-                  />
-                </button>
-                <span className="app-open-indicator" aria-hidden="true" />
-              </div>
-
-              <div className={`app-dock-item ${activePage === "team-app" ? "is-open" : ""}`}>
-                <button
-                  type="button"
-                  className="toolbar-btn settings-logo-btn"
-                  title="Vandaag aanwezig"
-                  aria-label="Vandaag aanwezig"
-                  onClick={() => setActivePage((prev) => (prev === "team-app" ? "home" : "team-app"))}
-                >
-                  <img
-                    src={teamAppLogo}
-                    alt="Vandaag aanwezig"
-                    className="settings-logo-img"
-                  />
-                </button>
-                <span className="app-open-indicator" aria-hidden="true" />
-              </div>
-            </div>
-          </aside>
-        )}
-
-        {activePage === "team-app" && (
-          <TeamSidebar
-            members={teamMembers}
-            selectedId={selectedTeamMemberId}
-            onSelect={(id) => {
-              setSelectedTeamMemberId(id);
-              setTeamEditOpen(false);
-            }}
-            onAdd={() => {
-              const m = createEmptyMember();
-              const next = [...teamMembers, m];
-              setTeamMembers(next);
-              saveTeamMembers(next);
-              setSelectedTeamMemberId(m.id);
-              setTeamEditOpen(true);
-            }}
-          />
-        )}
-
         {activePage === "settings" && (
           <SettingsSidebar
             activeTab={activeSettingsTab}
@@ -2174,39 +2105,21 @@ function App() {
           />
         )}
 
-        {activePage === "slides-editor" && (
-          <GoogleSlidesEditor
-            presentation={presentation}
-            activeItem={activeEditorItem}
-            onSelectItem={(item) => {
-              setShowEditorPreview(false);
-              setActiveEditorItem(item);
-            }}
-            onUpdatePresentation={savePresentation}
-            onCreateSlideWithTemplate={handleCreateSlideWithTemplate}
-            onDuplicateSlide={handleDuplicateActiveSlide}
-            onDeleteSlide={handleDeleteActiveSlide}
-            onOpenWWFile={handleLoadWWFile}
-            onSaveWWFile={handleExportWW}
-            onNewPresentation={handleNewPresentation}
-            onResetPresentation={handleResetPresentation}
-            onStartSlideshow={() => {
-              if (typeof activeEditorItem === "number") {
-                setCurrentSlideIndex(activeEditorItem);
-              }
-              setActivePage("home");
-            }}
-            slidesAppLogo={slidesAppLogo}
+        {activePage === "store" && (
+          <StoreSidebar
+            activeTab={activeStoreTab}
+            onSelectTab={setActiveStoreTab}
+            installedCount={installedApps.length}
+            customApps={customApps}
           />
         )}
 
         <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0, gap: 10 }}>
-          <div className="beta-canvas-frame" style={{ display: "flex", flex: 1, minWidth: 0, minHeight: 0 }}>
+          <div className="beta-canvas-frame" style={{ display: "flex", flex: 1, minWidth: 0, minHeight: 0, position: "relative" }}>
             <div className="beta-canvas-inner">
-              {activePage !== "slides-editor" && (
-                <div className="main-column">
-                  <div className="content-row">
-                    <main className="content-box">
+              <div className="main-column">
+                <div className="content-row">
+                  <main className="content-box">
 
                       {activePage === "settings" && (
                         <SettingsContent
@@ -2241,11 +2154,11 @@ function App() {
                           onChangeWeatherCountry={handleChangeWeatherCountry}
                           weatherUseFahrenheit={weatherFahrenheit}
                           onToggleWeatherFahrenheit={handleToggleWeatherFahrenheit}
-                          displaySchedule={displaySchedule}
-                          onChangeDisplaySchedule={handleChangeDisplaySchedule}
                           intervalSeconds={intervalSeconds}
                           onChangeIntervalSeconds={handleChangeInterval}
                           disableSlideTimer={disableSlideTimer}
+                          idleReturnSeconds={idleReturnSeconds}
+                          onChangeIdleReturnSeconds={handleChangeIdleReturnSeconds}
                           onToggleDisableSlideTimer={() => {
                             setDisableSlideTimer((prev) => {
                               const next = !prev;
@@ -2256,277 +2169,6 @@ function App() {
                             });
                           }}
                         />
-                      )}
-
-                      {activePage === "slides-editor" && (
-                        <SlidesEditorContent
-                          presentation={presentation}
-                          activeItem={activeEditorItem}
-                          onUpdatePresentation={savePresentation}
-                          onCreateSlideWithTemplate={handleCreateSlideWithTemplate}
-                          isPlaying={isPlaying}
-                          onTogglePlay={() => setIsPlaying((prev) => !prev)}
-                          showPreview={showEditorPreview}
-                        />
-                      )}
-
-                      {activePage === "sidebar-app" && (
-                        <div className="editor-panel">
-                          <div className="editor-header">
-                            <h2>Sidebar</h2>
-                          </div>
-
-                          <div className="m3-settings-list">
-                            <div className="m3-section">
-                              <span className="m3-section-title">Onderdelen</span>
-                              <div className="m3-group">
-                                <div className="m3-row">
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">QR-code</span>
-                                    <span className="m3-row-subtitle">Staat standaard aan wanneer een dia een link heeft.</span>
-                                  </div>
-                                  <div className="m3-row-End">
-                                    <button type="button" role="switch" aria-checked="true" disabled className="m3-switch checked">
-                                      <span className="m3-switch-thumb" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="m3-row">
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">Digitale tijd</span>
-                                  </div>
-                                  <div className="m3-row-End">
-                                    <button
-                                      type="button"
-                                      role="switch"
-                                      aria-checked={Boolean(sidebarSlide?.showDigitalClock)}
-                                      className={`m3-switch ${sidebarSlide?.showDigitalClock ? "checked" : ""}`}
-                                      onClick={() => updateSidebarSlide({ showDigitalClock: !sidebarSlide?.showDigitalClock })}
-                                    >
-                                      <span className="m3-switch-thumb" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="m3-row">
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">Analoge tijd</span>
-                                  </div>
-                                  <div className="m3-row-End">
-                                    <button
-                                      type="button"
-                                      role="switch"
-                                      aria-checked={Boolean(sidebarSlide?.showAnalogClock)}
-                                      className={`m3-switch ${sidebarSlide?.showAnalogClock ? "checked" : ""}`}
-                                      onClick={() => updateSidebarSlide({ showAnalogClock: !sidebarSlide?.showAnalogClock })}
-                                    >
-                                      <span className="m3-switch-thumb" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="m3-row">
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">Datum</span>
-                                    <span className="m3-row-subtitle">Alleen beschikbaar wanneer digitale of analoge tijd aan staat.</span>
-                                  </div>
-                                  <div className="m3-row-End">
-                                    <button
-                                      type="button"
-                                      role="switch"
-                                      disabled={!(sidebarSlide?.showDigitalClock || sidebarSlide?.showAnalogClock)}
-                                      aria-checked={Boolean(sidebarSlide?.showDate) && Boolean(sidebarSlide?.showDigitalClock || sidebarSlide?.showAnalogClock)}
-                                      className={`m3-switch ${sidebarSlide?.showDate && (sidebarSlide?.showDigitalClock || sidebarSlide?.showAnalogClock) ? "checked" : ""}`}
-                                      onClick={() => updateSidebarSlide({ showDate: !sidebarSlide?.showDate })}
-                                    >
-                                      <span className="m3-switch-thumb" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="m3-row">
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">Weer</span>
-                                    <span className="m3-row-subtitle">Toont de huidige temperatuur en weersomschrijving.</span>
-                                  </div>
-                                  <div className="m3-row-End">
-                                    <button
-                                      type="button"
-                                      role="switch"
-                                      aria-checked={Boolean(sidebarSlide?.showWeather)}
-                                      className={`m3-switch ${sidebarSlide?.showWeather ? "checked" : ""}`}
-                                      onClick={() => updateSidebarSlide({ showWeather: !sidebarSlide?.showWeather })}
-                                    >
-                                      <span className="m3-switch-thumb" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="m3-row">
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">Logo</span>
-                                    <span className="m3-row-subtitle">Upload een eigen logo om in de sidebar te tonen.</span>
-                                  </div>
-                                  <div className="m3-row-End" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                    {sidebarSlide?.logo && (
-                                      <img
-                                        src={sidebarSlide.logo}
-                                        alt="Sidebar logo"
-                                        style={{ height: 32, maxWidth: 80, objectFit: "contain", borderRadius: 6 }}
-                                      />
-                                    )}
-                                    <label className="weather-test-chip" style={{ cursor: "pointer", margin: 0 }}>
-                                      {sidebarSlide?.logo ? "Wijzigen" : "Uploaden"}
-                                      <input
-                                        type="file"
-                                        accept="image/*"
-                                        style={{ display: "none" }}
-                                        onChange={(e) => {
-                                          const file = e.target.files?.[0];
-                                          e.target.value = "";
-                                          if (!file) return;
-                                          const reader = new FileReader();
-                                          reader.onload = () => {
-                                            const raw = typeof reader.result === "string" ? reader.result : "";
-                                            if (!raw) return;
-                                            if (file.type === "image/svg+xml" || file.size <= 250 * 1024) {
-                                              updateSidebarSlide({ logo: raw });
-                                              return;
-                                            }
-                                            const img = new Image();
-                                            img.onload = () => {
-                                              const maxSide = 800;
-                                              const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
-                                              const w = Math.max(1, Math.round(img.width * scale));
-                                              const h = Math.max(1, Math.round(img.height * scale));
-                                              const canvas = document.createElement("canvas");
-                                              canvas.width = w;
-                                              canvas.height = h;
-                                              const ctx = canvas.getContext("2d");
-                                              if (!ctx) return updateSidebarSlide({ logo: raw });
-                                              ctx.imageSmoothingEnabled = true;
-                                              ctx.imageSmoothingQuality = "high";
-                                              ctx.drawImage(img, 0, 0, w, h);
-                                              try {
-                                                updateSidebarSlide({ logo: canvas.toDataURL("image/png") });
-                                              } catch {
-                                                updateSidebarSlide({ logo: raw });
-                                              }
-                                            };
-                                            img.onerror = () => updateSidebarSlide({ logo: raw });
-                                            img.src = raw;
-                                          };
-                                          reader.readAsDataURL(file);
-                                        }}
-                                      />
-                                    </label>
-                                    {sidebarSlide?.logo && (
-                                      <button
-                                        type="button"
-                                        className="weather-test-chip"
-                                        onClick={() => updateSidebarSlide({ logo: "" })}
-                                      >
-                                        Verwijderen
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {sidebarSlide?.logo && (
-                                  <div className="m3-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
-                                    <span className="m3-row-title">Logo weergave</span>
-                                    <div className="weather-test-chips">
-                                      {[
-                                        { id: "contain", label: "Passend" },
-                                        { id: "cover", label: "Vullend" },
-                                        { id: "bare", label: "Zonder kader" },
-                                      ].map((opt) => (
-                                        <button
-                                          key={opt.id}
-                                          type="button"
-                                          className={`weather-test-chip ${(sidebarSlide?.logoFit || "contain") === opt.id ? "active" : ""}`}
-                                          onClick={() => updateSidebarSlide({ logoFit: opt.id })}
-                                        >
-                                          {opt.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="m3-section">
-                              <span className="m3-section-title">Weergave</span>
-                              <div className="m3-group">
-                                <div className="m3-row">
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">Sidebar plaatsing</span>
-                                    <div className="weather-test-chips">
-                                      {[
-                                        { id: false, label: "Links" },
-                                        { id: true, label: "Rechts" },
-                                      ].map((opt) => (
-                                        <button
-                                          key={String(opt.id)}
-                                          type="button"
-                                          className={`weather-test-chip ${Boolean(sidebarOnRight) === opt.id ? "active" : ""}`}
-                                          onClick={() => {
-                                            setSidebarOnRight(opt.id);
-                                            try { localStorage.setItem("wachtwijs_sidebar_right", String(opt.id)); } catch { }
-                                          }}
-                                        >
-                                          {opt.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div
-                                  className="m3-row m3-row-interactive"
-                                  onClick={handleToggleRightSidebar}
-                                  role="switch"
-                                  aria-checked={rightSidebarEnabled}
-                                  tabIndex={0}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter" || e.key === " ") {
-                                      e.preventDefault();
-                                      handleToggleRightSidebar();
-                                    }
-                                  }}
-                                >
-                                  <div className="m3-row-text">
-                                    <span className="m3-row-title">
-                                      Sidebar altijd weergeven
-                                    </span>
-                                  </div>
-                                  <div className="m3-row-End">
-                                    <button
-                                      type="button"
-                                      className={`m3-switch ${rightSidebarEnabled ? "checked" : ""}`}
-                                      aria-label="Sidebar inschakelen"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleToggleRightSidebar();
-                                      }}
-                                    >
-                                      <span className="m3-switch-thumb">
-                                        <span
-                                          className="material-symbols-rounded"
-                                          aria-hidden="true"
-                                        >
-                                          {rightSidebarEnabled ? "check" : "close"}
-                                        </span>
-                                      </span>
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
                       )}
 
                       {activePage === "weather-app" && (
@@ -2679,29 +2321,6 @@ function App() {
                         </div>
                       )}
 
-                      {activePage === "team-app" && (
-                        <TeamContent
-                          member={teamMembers.find((m) => m.id === selectedTeamMemberId) || teamMembers[0] || null}
-                          onUpdateMember={(id, patch) => {
-                            const next = teamMembers.map((m) => (m.id === id ? { ...m, ...patch } : m));
-                            setTeamMembers(next);
-                            saveTeamMembers(next);
-                          }}
-                          onDeleteMember={(id) => {
-                            const next = teamMembers.filter((m) => m.id !== id);
-                            setTeamMembers(next);
-                            saveTeamMembers(next);
-                            setTeamEditOpen(false);
-                            if (selectedTeamMemberId === id) {
-                              setSelectedTeamMemberId(next[0]?.id || null);
-                            }
-                          }}
-                          isEditing={teamEditOpen}
-                          onOpenEdit={() => setTeamEditOpen(true)}
-                          onCloseEdit={() => setTeamEditOpen(false)}
-                        />
-                      )}
-
                       {activePage === "theme-app" && (
                         <div className="editor-panel">
                           <div className="editor-header">
@@ -2780,36 +2399,101 @@ function App() {
                         </div>
                       )}
 
+                      {activePage === "store" && (
+                        <StoreContent
+                          activeTab={activeStoreTab}
+                          installedApps={installedApps}
+                          customApps={customApps}
+                          onInstallApp={handleInstallApp}
+                          onUninstallApp={handleUninstallApp}
+                          onAddCustomApp={handleAddCustomApp}
+                          onUpdateCustomApp={handleUpdateCustomApp}
+                          onDeleteCustomApp={handleDeleteCustomApp}
+                          onOpenApp={(app) => {
+                            setInlineEditMode(false);
+                            setActivePage(app.page);
+                          }}
+                        />
+                      )}
+
+                      {activeWebApp && (
+                        <CustomWebApp
+                          app={activeWebApp}
+                          isCatalogApp={activeWebIsCatalog}
+                          obscured={
+                            appMenuOpen ||
+                            appSheetPulling ||
+                            webSettingsOpen ||
+                            Boolean(bottomSheetMode)
+                          }
+                          topToolbarVisible={topToolbarVisible}
+                          reloadNonce={webReloadNonce}
+                          settingsOpen={webSettingsOpen}
+                          onCloseSettings={() => setWebSettingsOpen(false)}
+                          onUpdateApp={
+                            activeWebIsCatalog ? handleUpdateStoreWebOverride : handleUpdateCustomApp
+                          }
+                          onDeleteApp={
+                            activeWebIsCatalog ? handleUninstallApp : handleDeleteCustomApp
+                          }
+                        />
+                      )}
+
+                      {activePage === "home-assistant" && installedApps.includes("home-assistant") && (
+                        <HomeAssistantApp
+                          viewMode="web"
+                          selectedRoomId={haSelectedRoomId}
+                          hiddenEntities={haHiddenEntities}
+                          onHideEntity={handleHideHaEntity}
+                          onUnhideEntity={handleUnhideHaEntity}
+                          onRoomsMetaChange={setHaRoomsMeta}
+                          reloadNonce={haReloadNonce}
+                          settingsOpen={haSettingsOpen}
+                          onOpenSettings={() => setHaSettingsOpen(true)}
+                          onCloseSettings={() => setHaSettingsOpen(false)}
+                          onConnectionChange={setHaConnected}
+                        />
+                      )}
+
                       {activePage === "home" && (
                         <SlidePlayer
-                          teamMembers={teamMembers}
                           presentation={
                             !inlineEditMode && slides.some((s) => !s.hidden)
                               ? { ...presentation, slides: slides.filter((s) => !s.hidden) }
                               : presentation
                           }
                           currentIndex={currentSlideIndex}
+                          onSelectIndex={setCurrentSlideIndex}
+                          swipeEnabled={!bottomSheetMode && !appMenuOpen}
+                          editMode={inlineEditMode}
+                          onEnterEditMode={() => setInlineEditMode(true)}
+                          onExitEditMode={() => setInlineEditMode(false)}
+                          onEditSlide={(idx) => {
+                            setCurrentSlideIndex(idx);
+                            setBottomSheetMode("edit");
+                          }}
+                          onDeleteSlide={(idx) => {
+                            const curSlides = presentation?.slides || [];
+                            if (curSlides.length <= 1) return;
+                            const nextSlides = curSlides.filter((_, i) => i !== idx);
+                            savePresentation({ ...presentation, slides: nextSlides });
+                            setCurrentSlideIndex(Math.min(idx, nextSlides.length - 1));
+                          }}
                           onLoadWWFile={handleLoadWWFile}
                           reduceAnimations={perfSettings.reduceAnimations}
                           disableTransitions={perfSettings.disableSlideTransitions}
-                          editable={inlineEditMode}
+                          editable={false}
                           onUpdateSlide={(changes) => {
                             const nextSlides = (presentation?.slides || []).map((s, i) =>
                               i === currentSlideIndex ? { ...s, ...changes } : s
                             );
                             savePresentation({ ...presentation, slides: nextSlides });
                           }}
-                          onVideoEnded={() => {
-                            const list = !inlineEditMode && slides.some((s) => !s.hidden) ? slides.filter((s) => !s.hidden) : slides;
-                            if (list.length > 1) {
-                              setCurrentSlideIndex((prev) => (prev + 1) % list.length);
-                            }
-                          }}
                         />
                       )}
                     </main>
 
-                    {activePage === "home" && (
+                    {activePage === "home" && !inlineEditMode && (
                       <SlideSplitImageBox
                         slide={
                           (() => {
@@ -2835,307 +2519,458 @@ function App() {
                       />
                     )}
 
-                    {isEditingSlide && (
-                      <SlideSplitImageBox
-                        slide={slides[activeEditorItem]}
-                        editable={true}
-                        onUpdate={handleUpdateActiveSlide}
-                      />
-                    )}
                   </div>
                 </div>
-              )}
-
-              {(activePage === "home" || activePage === "slides-editor") && (() => {
-                const activeList = !inlineEditMode && slides.some((s) => !s.hidden) ? slides.filter((s) => !s.hidden) : slides;
-                const activeIdx = activePage === "slides-editor" && typeof activeEditorItem === "number" ? activeEditorItem : currentSlideIndex;
-                const activeSlideForSidebar = activeList[Math.min(activeIdx, Math.max(0, (activeList.length || 1) - 1))];
-                const hasQrLink = Boolean((activeSlideForSidebar?.link || "").trim());
-                const hasWidget = Boolean(sidebarSlide?.showDigitalClock || sidebarSlide?.showAnalogClock || sidebarSlide?.showWeather || sidebarSlide?.logo);
-                if (activeSlideForSidebar?.hideSidebar) return null;
-                if (!rightSidebarEnabled && !hasQrLink && !hasWidget) return null;
-                return (
-                  <aside
-                    className={`right-sidebar-column ${sidebarOnRight ? "pos-right" : "pos-left"} qr-top`}
-                  >
-                    <SidebarQrBox
-                      presentation={presentation}
-                      currentIndex={activeIdx}
-                    />
-                    {(sidebarSlide?.showDigitalClock || sidebarSlide?.showAnalogClock) && sidebarSlide?.showWeather ? (
-                      <div className="right-sidebar-clock-box" style={{ gap: 10 }}>
-                        <SidebarClockBox
-                          showDigital={Boolean(sidebarSlide?.showDigitalClock)}
-                          showAnalog={Boolean(sidebarSlide?.showAnalogClock)}
-                          showDate={Boolean(sidebarSlide?.showDate)}
-                          embedded
-                        />
-                        <div style={{ height: 1, width: "70%", background: "currentColor", opacity: 0.14 }} />
-                        <SidebarWeatherBox
-                          city={weatherCity}
-                          country={weatherCountry}
-                          useFahrenheit={weatherFahrenheit}
-                          embedded
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        <SidebarClockBox
-                          showDigital={Boolean(sidebarSlide?.showDigitalClock)}
-                          showAnalog={Boolean(sidebarSlide?.showAnalogClock)}
-                          showDate={Boolean(sidebarSlide?.showDate)}
-                        />
-                        {sidebarSlide?.showWeather && (
-                          <SidebarWeatherBox
-                            city={weatherCity}
-                            country={weatherCountry}
-                            useFahrenheit={weatherFahrenheit}
-                          />
-                        )}
-                      </>
-                    )}
-                    {!hasQrLink && sidebarSlide?.logo && (() => {
-                      const fit = sidebarSlide.logoFit || "contain";
-                      if (fit === "bare") {
-                        return (
-                          <div
-                            style={{
-                              flex: "0 0 auto",
-                              width: "100%",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              padding: "4px 0",
-                            }}
-                          >
-                            <img
-                              src={sidebarSlide.logo}
-                              alt="Logo"
-                              style={{ maxWidth: "100%", maxHeight: 140, width: "auto", height: "auto", objectFit: "contain", display: "block" }}
-                            />
-                          </div>
-                        );
-                      }
-                      if (fit === "cover") {
-                        return (
-                          <div
-                            className="right-sidebar-box"
-                            style={{ flex: "0 0 auto", padding: 0, overflow: "hidden", height: 120 }}
-                          >
-                            <img
-                              src={sidebarSlide.logo}
-                              alt="Logo"
-                              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                            />
-                          </div>
-                        );
-                      }
-                      return (
-                        <div
-                          className="right-sidebar-box"
-                          style={{
-                            flex: "0 0 auto",
-                            padding: "12px 16px",
-                            overflow: "hidden",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <img
-                            src={sidebarSlide.logo}
-                            alt="Logo"
-                            style={{ maxWidth: "100%", maxHeight: 140, width: "auto", height: "auto", objectFit: "contain", display: "block" }}
-                          />
-                        </div>
-                      );
-                    })()}
-                  </aside>
-                );
-              })()}
             </div>
           </div>
 
-          {activePage === "home" && !inlineEditMode && !disableSlideTimer && (
-            <SlideProgressBox
-              presentation={
-                slides.some((s) => !s.hidden)
-                  ? { ...presentation, slides: slides.filter((s) => !s.hidden) }
-                  : presentation
-              }
-              currentIndex={currentSlideIndex}
-              onSelectIndex={setCurrentSlideIndex}
-              isPlaying={
-                isPlaying &&
-                !showBootSplash &&
-                !disableSlideTimer &&
-                !(
-                  (slides.some((s) => !s.hidden) ? slides.filter((s) => !s.hidden) : slides)[
-                    Math.min(
-                      currentSlideIndex,
-                      Math.max(0, (slides.some((s) => !s.hidden) ? slides.filter((s) => !s.hidden) : slides).length - 1)
-                    )
-                  ]?.advanceOnVideoEnd
-                )
-              }
-              onTogglePlay={() => setIsPlaying((prev) => !prev)}
-              intervalSeconds={intervalSeconds}
-            />
-          )}
-
-          {activePage === "home" && inlineEditMode && (() => {
-            const totalSlides = slides.length;
-            const safeIdx = totalSlides > 0 ? Math.min(currentSlideIndex, totalSlides - 1) : 0;
-            const curSlide = slides[safeIdx];
-            const curDur = Math.max(1, Number(curSlide?.duration) || 8);
+          {!inlineEditMode && !installHost && (() => {
+            const visibleSlides = slides.some((s) => !s.hidden)
+              ? slides.filter((s) => !s.hidden)
+              : slides;
+            const safeIdx = Math.max(0, Math.min(currentSlideIndex, Math.max(0, visibleSlides.length - 1)));
             return (
-              <div className="inline-edit-bar-row">
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title="Vorige dia"
-                  aria-label="Vorige dia"
-                  disabled={totalSlides <= 1}
-                  onClick={() => setCurrentSlideIndex((safeIdx - 1 + totalSlides) % totalSlides)}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    chevron_left
-                  </span>
-                </button>
-
-                <div
-                  className="slide-progress-box is-edit-bar"
-                  onClick={() => setBottomSheetMode("reorder")}
-                  title="Dia-overzicht & volgorde"
-                  style={{ cursor: "pointer" }}
-                >
-                  <span className="inline-edit-count">
-                    Dia {safeIdx + 1} / {totalSlides}
-                  </span>
+              <div className="bottom-dock-row">
+                <div className="bottom-dock-left">
+                  <button
+                    type="button"
+                    className={`bottom-dock-app-btn${appMenuOpen ? " is-active" : ""}`}
+                    title="Apps"
+                    aria-label="Apps"
+                    aria-expanded={appMenuOpen}
+                    onClick={() => setAppMenuOpen((prev) => !prev)}
+                  >
+                    <span className="material-symbols-rounded" aria-hidden="true">
+                      apps
+                    </span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title="Volgorde aanpassen"
-                  aria-label="Volgorde aanpassen"
-                  onClick={() => setBottomSheetMode("reorder")}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    reorder
-                  </span>
-                </button>
+                <div className="bottom-dock-center">
+                  {activePage === "home" && visibleSlides.length > 1 && (
+                    <div
+                      className="slide-progress-box slide-nav-dock"
+                      role="tablist"
+                      aria-label="Dia-navigatie"
+                    >
+                      {visibleSlides.map((s, idx) => (
+                        <button
+                          key={s.id || idx}
+                          type="button"
+                          role="tab"
+                          aria-selected={idx === safeIdx}
+                          aria-label={`Ga naar dia ${idx + 1}`}
+                          title={s.title || `Dia ${idx + 1}`}
+                          className={`slide-nav-dot${idx === safeIdx ? " is-active" : ""}`}
+                          onClick={() => setCurrentSlideIndex(idx)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title="Volgende dia"
-                  aria-label="Volgende dia"
-                  disabled={safeIdx >= totalSlides - 1}
-                  onClick={() => setCurrentSlideIndex(Math.min(totalSlides - 1, safeIdx + 1))}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    chevron_right
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title="Dia toevoegen"
-                  aria-label="Dia toevoegen"
-                  onClick={() => setBottomSheetMode("add")}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    add
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title={curSlide?.hidden ? "Dia tonen" : "Dia verbergen"}
-                  aria-label={curSlide?.hidden ? "Dia tonen" : "Dia verbergen"}
-                  onClick={() => {
-                    if (!curSlide) return;
-                    const nextSlides = slides.map((s, i) =>
-                      i === safeIdx ? { ...s, hidden: !s.hidden } : s
-                    );
-                    savePresentation({ ...presentation, slides: nextSlides });
-                  }}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    {curSlide?.hidden ? "visibility_off" : "visibility"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title="Dia bewerken"
-                  aria-label="Dia bewerken"
-                  onClick={() => setBottomSheetMode("edit")}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    edit
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title="Dia verwijderen"
-                  aria-label="Dia verwijderen"
-                  disabled={totalSlides <= 1}
-                  onClick={() => {
-                    if (totalSlides <= 1) return;
-                    const nextSlides = slides.filter((_, i) => i !== safeIdx);
-                    savePresentation({ ...presentation, slides: nextSlides });
-                    setCurrentSlideIndex(Math.min(safeIdx, nextSlides.length - 1));
-                  }}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    delete
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="inline-edit-circle-btn"
-                  title="Klaar"
-                  aria-label="Klaar"
-                  onClick={() => setInlineEditMode(false)}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    check
-                  </span>
-                </button>
+                <div className="bottom-dock-right">
+                  {activePage === "home-assistant" && installedApps.includes("home-assistant") && (
+                    <>
+                      {haConnected && (
+                        <button
+                          type="button"
+                          className="bottom-dock-app-btn"
+                          title="Vernieuwen"
+                          aria-label="Home Assistant vernieuwen"
+                          onClick={() => setHaReloadNonce((n) => n + 1)}
+                        >
+                          <span className="material-symbols-rounded" aria-hidden="true">
+                            refresh
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="bottom-dock-app-btn"
+                        title="Home Assistant instellen"
+                        aria-label="Home Assistant instellen"
+                        onClick={() => setHaSettingsOpen(true)}
+                      >
+                        <span className="material-symbols-rounded" aria-hidden="true">
+                          tune
+                        </span>
+                      </button>
+                    </>
+                  )}
+                  {activeWebApp && (
+                    <>
+                      {isTauriEnv() && (
+                        <button
+                          type="button"
+                          className="bottom-dock-app-btn"
+                          title="Terug"
+                          aria-label={`${activeWebApp.name} terug`}
+                          onClick={() => invoke("web_webview_back").catch(() => {})}
+                        >
+                          <span className="material-symbols-rounded" aria-hidden="true">
+                            arrow_back
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="bottom-dock-app-btn"
+                        title="Vernieuwen"
+                        aria-label={`${activeWebApp.name} vernieuwen`}
+                        onClick={() => setWebReloadNonce((n) => n + 1)}
+                      >
+                        <span className="material-symbols-rounded" aria-hidden="true">
+                          refresh
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="bottom-dock-app-btn"
+                        title={`${activeWebApp.name} instellen`}
+                        aria-label={`${activeWebApp.name} instellen`}
+                        onClick={() => setWebSettingsOpen(true)}
+                      >
+                        <span className="material-symbols-rounded" aria-hidden="true">
+                          tune
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             );
           })()}
 
-          {isEditingSlide && (
-            <SlideEditorBottomBar
-              slide={slides[activeEditorItem]}
-              onUpdateSlide={handleUpdateActiveSlide}
-              isPlaying={isPlaying}
-            />
-          )}
-        </div>
+          {activePage === "home" && inlineEditMode && (() => {
+            const totalSlides = slides.length;
+            const safeIdx = totalSlides > 0 ? Math.min(currentSlideIndex, totalSlides - 1) : 0;
+            return (
+              <>
+                <div className="home-edit-top-bar">
+                  <button
+                    type="button"
+                    className="home-edit-pill"
+                    onClick={() => setBottomSheetMode("reorder")}
+                    title="Pagina-overzicht & volgorde"
+                  >
+                    Pagina {safeIdx + 1} / {totalSlides}
+                  </button>
+                  <div className="home-edit-top-actions">
+                    <button
+                      type="button"
+                      className="home-edit-icon-btn"
+                      title="Nieuwe pagina"
+                      aria-label="Nieuwe pagina"
+                      onClick={() => setBottomSheetMode("add")}
+                    >
+                      <span className="material-symbols-rounded" aria-hidden="true">
+                        add
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="home-edit-pill"
+                      onClick={() => setInlineEditMode(false)}
+                    >
+                      Klaar
+                    </button>
+                  </div>
+                </div>
 
-        {false && activePage === "slides-editor" && activeEditorItem !== "add" && (
-          <EditorRightToolbar
-            mode={isEditingSlide ? "slide" : "file"}
-            slideDuration={slides[activeEditorItem]?.duration || 8}
-            onChangeSlideDuration={handleChangeActiveSlideDuration}
-            onDuplicate={handleDuplicateActiveSlide}
-            onDelete={handleDeleteActiveSlide}
-            canDelete={slides.length > 1}
-            onOpenWWFile={handleLoadWWFile}
-            onSaveWWFile={handleExportWW}
-            onNewPresentation={handleNewPresentation}
-            onResetPresentation={handleResetPresentation}
-          />
-        )}
+                <div className="home-edit-bottom-spacer" aria-hidden="true" />
+              </>
+            );
+          })()}
+
+        </div>
       </div>
+      {(() => {
+        const appItems = [
+          ...(activePage !== "home"
+            ? [
+                {
+                  id: "home",
+                  label: "Scherm",
+                  subtitle: "Terug naar het hoofdscherm",
+                  logo: homeAppLogo,
+                  active: false,
+                  onClick: () => {
+                    setAppMenuOpen(false);
+                    setInlineEditMode(false);
+                    setActivePage("home");
+                  },
+                },
+              ]
+            : []),
+          ...STORE_APPS.filter((app) => installedApps.includes(app.id)).map((app) => ({
+            id: app.id,
+            label: app.name,
+            subtitle: app.description,
+            storeApp: app,
+            active: activePage === app.page,
+            onClick: () => {
+              setAppMenuOpen(false);
+              setInlineEditMode(false);
+              setActivePage(app.page);
+            },
+          })),
+          ...customApps.map((app) => ({
+            id: app.id,
+            label: app.name,
+            subtitle: app.url,
+            customApp: app,
+            active: activePage === `custom:${app.id}`,
+            onClick: () => {
+              setAppMenuOpen(false);
+              setInlineEditMode(false);
+              setActivePage(`custom:${app.id}`);
+            },
+          })),
+          {
+            id: "store",
+            label: "Store",
+            subtitle: "Apps downloaden en beheren",
+            logo: storeAppLogo,
+            active: activePage === "store",
+            onClick: () => {
+              setAppMenuOpen(false);
+              setInlineEditMode(false);
+              setActivePage("store");
+            },
+          },
+          {
+            id: "settings",
+            label: "Instellingen",
+            subtitle: "Thema, weer en over Renev View",
+            logo: settingsAppLogo,
+            active: activePage === "settings",
+            onClick: () => {
+              setAppMenuOpen(false);
+              handleSettings();
+            },
+          },
+        ];
+
+        return (
+          <BottomSheet
+            open={appMenuOpen}
+            onOpen={() => setAppMenuOpen(true)}
+            onClose={() => setAppMenuOpen(false)}
+            swipeControllerRef={appSheetControllerRef}
+            title="Apps"
+            maxWidth={600}
+          >
+            {appWidgetsEditOpen ? (
+              <div className="app-sheet-widgets-editor">
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {WIDGET_TYPES.map((wt) => (
+                    <button
+                      key={wt.type}
+                      type="button"
+                      className="weather-test-chip"
+                      style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                      onClick={() => {
+                        const nextItem = {
+                          id: `app-w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                          type: wt.type,
+                          ...(wt.type === "weather" ? { location: "Amsterdam" } : {}),
+                          ...(wt.type === "note" ? { title: "Notitie", text: "" } : {}),
+                          ...(wt.type === "ha-action" ? { entityId: "", label: "" } : {}),
+                        };
+                        saveAppMenuWidgets([...appMenuWidgets, nextItem]);
+                      }}
+                    >
+                      <span className="material-symbols-rounded" style={{ fontSize: 16 }}>
+                        {wt.icon}
+                      </span>
+                      + {wt.label}
+                    </button>
+                  ))}
+                </div>
+                {appMenuWidgets.map((w, idx) => {
+                  const meta = WIDGET_TYPES.find((t) => t.type === w.type) || WIDGET_TYPES[0];
+                  const updateW = (patch) =>
+                    saveAppMenuWidgets(
+                      appMenuWidgets.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+                    );
+                  return (
+                    <div key={w.id || idx} className="m3-row" style={{ borderRadius: 14, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <span style={{ fontWeight: 600, fontSize: 14 }}>{meta.label}</span>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Verwijderen"
+                          onClick={() => saveAppMenuWidgets(appMenuWidgets.filter((_, i) => i !== idx))}
+                        >
+                          <span className="material-symbols-rounded">delete</span>
+                        </button>
+                      </div>
+                      {w.type === "weather" && (
+                        <input
+                          type="text"
+                          value={w.location || ""}
+                          onChange={(e) => updateW({ location: e.target.value })}
+                          placeholder="Stad (bijv. Amsterdam)"
+                          style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
+                        />
+                      )}
+                      {w.type === "note" && (
+                        <>
+                          <input
+                            type="text"
+                            value={w.title || ""}
+                            onChange={(e) => updateW({ title: e.target.value })}
+                            placeholder="Titel"
+                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
+                          />
+                          <input
+                            type="text"
+                            value={w.text || ""}
+                            onChange={(e) => updateW({ text: e.target.value })}
+                            placeholder="Tekst"
+                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
+                          />
+                        </>
+                      )}
+                      {w.type === "ha-action" && (
+                        <>
+                          {haEntitiesList.length > 0 && (
+                            <select
+                              value={w.entityId || ""}
+                              onChange={(e) => {
+                                const eid = e.target.value;
+                                const found = haEntitiesList.find((s) => s.entity_id === eid);
+                                updateW({
+                                  entityId: eid,
+                                  label: w.label || found?.attributes?.friendly_name || "",
+                                });
+                              }}
+                              style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
+                            >
+                              <option value="">Kies een apparaat of scène…</option>
+                              {haEntitiesList.map((s) => (
+                                <option key={s.entity_id} value={s.entity_id}>
+                                  {s.attributes?.friendly_name || s.entity_id} ({s.entity_id})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <input
+                            type="text"
+                            value={w.entityId || ""}
+                            onChange={(e) => updateW({ entityId: e.target.value })}
+                            placeholder="Of typ entity ID (bijv. light.woonkamer)"
+                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
+                          />
+                          <input
+                            type="text"
+                            value={w.label || ""}
+                            onChange={(e) => updateW({ label: e.target.value })}
+                            placeholder="Naam (optioneel)"
+                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
+                          />
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="app-sheet-grid">
+                {(() => {
+                  const defaultEntries = [
+                    ...appMenuWidgets.map((w, idx) => ({
+                      key: `widget:${w.id || idx}`,
+                      kind: "widget",
+                      w,
+                    })),
+                    ...appItems.map((item) => ({
+                      key: `app:${item.id}`,
+                      kind: "app",
+                      item,
+                    })),
+                  ];
+                  const orderMap = new Map(appMenuOrder.map((k, i) => [k, i]));
+                  const gridEntries = [...defaultEntries].sort((a, b) => {
+                    const ai = orderMap.has(a.key) ? orderMap.get(a.key) : 9999;
+                    const bi = orderMap.has(b.key) ? orderMap.get(b.key) : 9999;
+                    return ai - bi;
+                  });
+                  const currentKeys = gridEntries.map((e) => e.key);
+
+                  return gridEntries.map((entry) => {
+                    const isDragging = appDragKey === entry.key;
+                    const dragProps = {
+                      "data-app-grid-key": entry.key,
+                      "data-no-sheet-swipe": "true",
+                      onPointerDown: (e) => startAppGridPointerDrag(e, entry.key, currentKeys),
+                    };
+
+                    if (entry.kind === "widget") {
+                      return (
+                        <div
+                          key={entry.key}
+                          className={`app-sheet-widget-2x2${isDragging ? " is-dragging" : ""}`}
+                          {...dragProps}
+                        >
+                          <WidgetTile widget={entry.w} compact />
+                        </div>
+                      );
+                    }
+
+                    const { item } = entry;
+                    return (
+                      <button
+                        key={entry.key}
+                        type="button"
+                        title={item.label}
+                        aria-label={item.label}
+                        className={`app-sheet-tile${item.active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}`}
+                        onClick={() => {
+                          if (appDragSuppressClickRef.current) return;
+                          item.onClick();
+                        }}
+                        {...dragProps}
+                      >
+                        <span
+                          className={`app-sheet-tile-circle${item.iconSymbol ? " app-sheet-icon-home" : ""}${item.customApp || (item.storeApp && !item.storeApp.logo) ? " has-custom-app" : ""}`}
+                        >
+                          {item.iconSymbol ? (
+                            <span className="material-symbols-rounded" aria-hidden="true">
+                              {item.iconSymbol}
+                            </span>
+                          ) : item.storeApp ? (
+                            <StoreAppIcon app={item.storeApp} />
+                          ) : item.customApp ? (
+                            <StoreAppIcon app={item.customApp} />
+                          ) : (
+                            <img src={item.logo} alt="" />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
+            )}
+            <div className="app-sheet-footer">
+              <button
+                type="button"
+                className={`weather-test-chip${appWidgetsEditOpen ? " active" : ""}`}
+                onClick={() => setAppWidgetsEditOpen((v) => !v)}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <span className="material-symbols-rounded" style={{ fontSize: 16 }}>
+                  {appWidgetsEditOpen ? "check" : "widgets"}
+                </span>
+                {appWidgetsEditOpen ? "Klaar" : "Widgets"}
+              </button>
+            </div>
+          </BottomSheet>
+        );
+      })()}
       <SlideBottomSheet
         mode={bottomSheetMode}
         onClose={() => setBottomSheetMode(null)}

@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, memo, useState, useEffect, useMemo, useRef } from "react";
 import qrcode from "./qrcode-gen.js";
 import { WW_TEMPLATES, TEMPLATE_COMPONENTS } from "./templates";
 import TextTemplate from "./templates/TextTemplate";
@@ -11,14 +11,14 @@ export { WW_TEMPLATES, EditableText, describeWeatherCode };
 export const DEFAULT_PRESENTATION = {
   format: "wachtwijs-presentation",
   version: "1.0",
-  title: "Wachtwijs",
+  title: "Renev View",
   author: "Renev., Rochel & Warden",
   slides: [
     {
       id: "welkom-1",
       template: "title",
       duration: 20,
-      title: "Wachtwijs",
+      title: "Renev View",
       subtitle: "v1.0.0 • GitHub editie",
       link: "",
     },
@@ -66,9 +66,21 @@ export function parseWWContent(rawText, fileName = "presentatie.ww") {
     youtubeCaptions: Boolean(slide.youtubeCaptions),
     advanceOnVideoEnd: Boolean(slide.advanceOnVideoEnd),
     showImage: Boolean(slide.showImage || (slide.template === "title" && slide.image)),
-    imageFit: slide.imageFit === "cover" ? "cover" : "contain",
+    imageFit:
+      slide.template === "slideshow"
+        ? slide.imageFit === "contain"
+          ? "contain"
+          : "cover"
+        : slide.imageFit === "cover"
+          ? "cover"
+          : "contain",
     imageBg: typeof slide.imageBg === "string" ? slide.imageBg : "",
     imageRotation: Number(slide.imageRotation) || 0,
+    images: Array.isArray(slide.images) ? slide.images : [],
+    slideshowInterval: Number(slide.slideshowInterval) || 8,
+    slideshowTransition: slide.slideshowTransition || "fade",
+    slideshowShuffle: Boolean(slide.slideshowShuffle),
+    clockStyle: slide.clockStyle || "graphic",
     caption: slide.caption || "",
     imagePosition: slide.imagePosition === "left" ? "left" : "right",
     location:
@@ -99,6 +111,7 @@ export function parseWWContent(rawText, fileName = "presentatie.ww") {
     slideAccent: slide.slideAccent || "",
     slideFont: slide.slideFont || "",
     imageMaxWidth: Number(slide.imageMaxWidth) || 50,
+    widgets: Array.isArray(slide.widgets) ? slide.widgets : undefined,
   }));
 
   return {
@@ -111,7 +124,7 @@ export function parseWWContent(rawText, fileName = "presentatie.ww") {
   };
 }
 
-export function SlideView({ slide, editable = false, onUpdate, onVideoEnded, teamMembers }) {
+export function SlideView({ slide, editable = false, onUpdate }) {
   if (!slide) return null;
   const TemplateComponent = TEMPLATE_COMPONENTS[slide.template] || TextTemplate;
   const fontMap = {
@@ -133,7 +146,7 @@ export function SlideView({ slide, editable = false, onUpdate, onVideoEnded, tea
   };
   return (
     <div style={customStyle}>
-      <TemplateComponent slide={slide} editable={editable} onUpdate={onUpdate} onVideoEnded={onVideoEnded} teamMembers={teamMembers} />
+      <TemplateComponent slide={slide} editable={editable} onUpdate={onUpdate} />
     </div>
   );
 }
@@ -171,133 +184,601 @@ export function SlideSplitImageBox({ slide, editable = false, onUpdate }) {
     </aside>
   );
 }
+const CAROUSEL_GAP_PX = 24;
+const SPRING_STIFFNESS = 260;
+const SPRING_DAMPING = 28;
+
+function applyRubberBand(value, min, max) {
+  if (value < min) {
+    const over = min - value;
+    return min - (over * 0.28) / (1 + over * 0.45);
+  }
+  if (value > max) {
+    const over = value - max;
+    return max + (over * 0.28) / (1 + over * 0.45);
+  }
+  return value;
+}
+
 export function SlidePlayer({
   presentation,
   currentIndex,
+  onSelectIndex,
+  swipeEnabled = false,
+  editMode = false,
+  onEnterEditMode,
+  onExitEditMode,
+  onEditSlide,
+  onDeleteSlide,
   onLoadWWFile,
   reduceAnimations = false,
   disableTransitions = false,
   editable = false,
   onUpdateSlide,
-  onVideoEnded,
-  teamMembers,
 }) {
   const slides = presentation?.slides || [];
   const total = slides.length;
-  const safeIndex = total > 0 ? Math.min(currentIndex, total - 1) : 0;
-  const currentSlide = slides[safeIndex];
-  const [isDraggingOver, setIsDraggingOver] = useState(false);
-  const [dropError, setDropError] = useState("");
+  const safeIndex = total > 0 ? Math.max(0, Math.min(currentIndex, total - 1)) : 0;
+  const [isSwiping, setIsSwiping] = useState(false);
+  const [animSpan, setAnimSpan] = useState(() => [safeIndex, safeIndex]);
 
-  function readAndLoadFile(file) {
-    setDropError("");
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        onLoadWWFile(String(ev.target?.result || ""), file.name);
-      } catch (err) {
-        setDropError(err.message || "Kon .ww-bestand niet inladen.");
-      }
-    };
-    reader.readAsText(file);
-  }
+  const stageRef = useRef(null);
+  const stageWidthRef = useRef(1200);
+  const stageHeightRef = useRef(700);
+  const cardRefs = useRef(new Map());
+  const actionRefs = useRef(new Map());
+  const posRef = useRef(safeIndex);
+  const velRef = useRef(0);
+  const targetRef = useRef(safeIndex);
+  const prevTotalRef = useRef(total);
+  const prevSafeIndexRef = useRef(safeIndex);
+  const editProgRef = useRef(editMode ? 1 : 0);
+  const editVelRef = useRef(0);
+  const editTargetRef = useRef(editMode ? 1 : 0);
+  const pressScaleRef = useRef(1);
+  const pressTargetRef = useRef(1);
+  const longPressTimerRef = useRef(null);
+  const pressFeedbackTimerRef = useRef(null);
+  const longPressCleanupRef = useRef(null);
+  const onEnterEditModeRef = useRef(onEnterEditMode);
+  onEnterEditModeRef.current = onEnterEditMode;
+  const rafRef = useRef(null);
+  const lastFrameRef = useRef(0);
+  const draggingRef = useRef(false);
+  const dragStateRef = useRef(null);
+  const suppressClickRef = useRef(false);
+  const wheelAccRef = useRef(0);
+  const wheelResetTimerRef = useRef(null);
+  const wheelCooldownRef = useRef(0);
+  const animSpanRef = useRef([safeIndex, safeIndex]);
+  const noSlideTransition = reduceAnimations || disableTransitions;
 
-  function handleDragOver(e) {
-    e.preventDefault();
-    setIsDraggingOver(true);
-  }
-
-  function handleDragLeave() {
-    setIsDraggingOver(false);
-  }
-
-  function handleDrop(e) {
-    e.preventDefault();
-    setIsDraggingOver(false);
-    const file = e.dataTransfer?.files?.[0];
-    if (file) {
-      readAndLoadFile(file);
+  function clearLongPressTimers() {
+    if (longPressCleanupRef.current) {
+      longPressCleanupRef.current();
+      longPressCleanupRef.current = null;
+    }
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    if (pressFeedbackTimerRef.current) {
+      clearTimeout(pressFeedbackTimerRef.current);
+      pressFeedbackTimerRef.current = null;
+    }
+    if (pressTargetRef.current !== 1) {
+      pressTargetRef.current = 1;
+      startSpring();
     }
   }
 
-  const [prevSlide, setPrevSlide] = useState(null);
-  const [navDir, setNavDir] = useState("next");
-  const lastSlideRef = useRef(currentSlide);
-  const lastIndexRef = useRef(safeIndex);
+  function syncAnimSpan(pos) {
+    const lo = Math.max(0, Math.floor(pos) - 1);
+    const hi = Math.min(Math.max(0, total - 1), Math.ceil(pos) + 1);
+    if (animSpanRef.current[0] !== lo || animSpanRef.current[1] !== hi) {
+      animSpanRef.current = [lo, hi];
+      setAnimSpan([lo, hi]);
+    }
+  }
 
-  const noSlideTransition = reduceAnimations || disableTransitions;
-  let activePrev = noSlideTransition ? null : prevSlide;
-  let activeDir = navDir;
-  if (!noSlideTransition && lastSlideRef.current && currentSlide && lastSlideRef.current.id !== currentSlide.id) {
-    activePrev = lastSlideRef.current;
-    activeDir = safeIndex < lastIndexRef.current && !(lastIndexRef.current === total - 1 && safeIndex === 0) ? "prev" : "next";
+  function getStepPx(editP = editProgRef.current) {
+    const w = Math.max(200, stageWidthRef.current);
+    return w * (1 - editP * 0.18) + (1 - editP) * CAROUSEL_GAP_PX;
+  }
+
+  function applyCardTransforms(pos, editP = editProgRef.current) {
+    const stageW = Math.max(200, stageWidthRef.current);
+    const stageH = Math.max(200, stageHeightRef.current);
+    const stepPx = getStepPx(editP);
+    const maxVisibleDelta = editP > 0.05 ? 1.85 : 1.55;
+    const baseScale = 1 - editP * 0.22;
+    const neighborDrop = 0.045 + editP * 0.015;
+    const pressScale = pressScaleRef.current;
+    const editAlpha = Math.max(0, Math.min(1, (editP - 0.15) / 0.85));
+
+    cardRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const actionEl = actionRefs.current.get(idx);
+      const delta = idx - pos;
+      const absDelta = Math.abs(delta);
+      if (absDelta > maxVisibleDelta) {
+        el.style.visibility = "hidden";
+        el.style.pointerEvents = "none";
+        if (actionEl) {
+          actionEl.style.visibility = "hidden";
+          actionEl.style.pointerEvents = "none";
+          actionEl.style.opacity = "0";
+        }
+        return;
+      }
+      const dist = Math.min(1, absDelta);
+      const xPx = delta * stepPx;
+      const activePress = absDelta < 0.35 ? pressScale : 1;
+      const scale = (baseScale - dist * neighborDrop) * activePress;
+      const opacity =
+        editP > 0.01
+          ? Math.max(0.35, 1 - dist * (0.22 + editP * 0.16))
+          : Math.max(0, 1 - dist * 0.22);
+      el.style.visibility = "visible";
+      el.style.pointerEvents =
+        editP > 0.35
+          ? absDelta < 1.2
+            ? "auto"
+            : "none"
+          : absDelta < 0.2
+            ? "auto"
+            : "none";
+      el.style.zIndex = absDelta < 0.5 ? "2" : "1";
+      el.style.opacity = opacity.toFixed(3);
+      el.style.transform = `translate3d(${xPx.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
+
+      if (actionEl) {
+        if (editAlpha <= 0.005) {
+          actionEl.style.visibility = "hidden";
+          actionEl.style.pointerEvents = "none";
+          actionEl.style.opacity = "0";
+        } else {
+          const tx = xPx - (stageW * (1 - scale)) / 2;
+          const ty = (stageH * (1 + scale)) / 2 + 14;
+          actionEl.style.visibility = "visible";
+          actionEl.style.pointerEvents = editP > 0.6 && absDelta < 0.45 ? "auto" : "none";
+          actionEl.style.zIndex = absDelta < 0.5 ? "12" : "10";
+          actionEl.style.opacity = (editAlpha * opacity).toFixed(3);
+          actionEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
+        }
+      }
+    });
+  }
+
+  function stopSpring() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }
+
+  function startSpring() {
+    stopSpring();
+    if (noSlideTransition) {
+      posRef.current = targetRef.current;
+      velRef.current = 0;
+      editProgRef.current = editTargetRef.current;
+      editVelRef.current = 0;
+      pressScaleRef.current = pressTargetRef.current;
+      applyCardTransforms(posRef.current, editProgRef.current);
+      syncAnimSpan(posRef.current);
+      return;
+    }
+    lastFrameRef.current = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.04, Math.max(0.001, (now - lastFrameRef.current) / 1000));
+      lastFrameRef.current = now;
+
+      let settled = true;
+
+      if (!draggingRef.current) {
+        const displacement = posRef.current - targetRef.current;
+        const accel = -SPRING_STIFFNESS * displacement - SPRING_DAMPING * velRef.current;
+        velRef.current += accel * dt;
+        posRef.current += velRef.current * dt;
+        if (Math.abs(displacement) < 0.0008 && Math.abs(velRef.current) < 0.002) {
+          posRef.current = targetRef.current;
+          velRef.current = 0;
+        } else {
+          settled = false;
+        }
+      }
+
+      const editDisp = editProgRef.current - editTargetRef.current;
+      const editAccel = -290 * editDisp - 30 * editVelRef.current;
+      editVelRef.current += editAccel * dt;
+      editProgRef.current += editVelRef.current * dt;
+      if (Math.abs(editDisp) < 0.001 && Math.abs(editVelRef.current) < 0.003) {
+        editProgRef.current = editTargetRef.current;
+        editVelRef.current = 0;
+      } else {
+        settled = false;
+      }
+
+      const pressDiff = pressTargetRef.current - pressScaleRef.current;
+      if (Math.abs(pressDiff) < 0.0005) {
+        pressScaleRef.current = pressTargetRef.current;
+      } else {
+        pressScaleRef.current += pressDiff * Math.min(1, dt * 18);
+        settled = false;
+      }
+
+      applyCardTransforms(posRef.current, editProgRef.current);
+      syncAnimSpan(posRef.current);
+
+      if (settled) {
+        rafRef.current = null;
+        return;
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
   }
 
   useEffect(() => {
-    if (lastSlideRef.current && currentSlide && lastSlideRef.current.id !== currentSlide.id) {
-      const old = lastSlideRef.current;
-      const dir = safeIndex < lastIndexRef.current && !(lastIndexRef.current === total - 1 && safeIndex === 0) ? "prev" : "next";
-      lastSlideRef.current = currentSlide;
-      lastIndexRef.current = safeIndex;
-      if (noSlideTransition) {
-        setPrevSlide(null);
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => {
+      stageWidthRef.current = el.clientWidth || window.innerWidth || 1200;
+      stageHeightRef.current = el.clientHeight || window.innerHeight || 700;
+      applyCardTransforms(posRef.current, editProgRef.current);
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [total]);
+
+  useEffect(() => {
+    const prevTotal = prevTotalRef.current;
+    const prevSafeIndex = prevSafeIndexRef.current;
+    prevTotalRef.current = total;
+    prevSafeIndexRef.current = safeIndex;
+
+    const maxIdx = Math.max(0, total - 1);
+    if (noSlideTransition) {
+      if (posRef.current > maxIdx) posRef.current = maxIdx;
+    } else if (total < prevTotal && !draggingRef.current) {
+      if (posRef.current > maxIdx) {
+        // Last slide was deleted: start from maxIdx + 1 and spring back to maxIdx
+        posRef.current = Math.min(posRef.current, maxIdx + 1);
+      } else if (safeIndex === prevSafeIndex) {
+        // Non-last slide was deleted: slide the replacement card in from the right
+        posRef.current = safeIndex - 1;
+      }
+    } else if (posRef.current > maxIdx) {
+      posRef.current = maxIdx;
+    }
+
+    targetRef.current = safeIndex;
+    if (!draggingRef.current) {
+      if (Math.abs(posRef.current - safeIndex) > 0.001) {
+        startSpring();
+      } else {
+        applyCardTransforms(safeIndex);
+        syncAnimSpan(safeIndex);
+      }
+    }
+  }, [safeIndex, total, noSlideTransition]);
+
+  useEffect(() => {
+    editTargetRef.current = editMode ? 1 : 0;
+    if (!editMode) {
+      clearLongPressTimers();
+    }
+    startSpring();
+  }, [editMode, noSlideTransition]);
+
+  useEffect(() => {
+    applyCardTransforms(posRef.current, editProgRef.current);
+  });
+
+  useEffect(() => {
+    return () => {
+      stopSpring();
+      clearLongPressTimers();
+      if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
+    };
+  }, []);
+
+  function handlePointerDown(e) {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    suppressClickRef.current = false;
+    if (e.target.closest("button, a, input, textarea, select, [contenteditable='true'], .home-edit-card-actions")) return;
+
+    if (!editMode && swipeEnabled && onEnterEditModeRef.current) {
+      clearLongPressTimers();
+      const pointerId = e.pointerId;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const onWinMove = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+        if (dist > 14) {
+          clearLongPressTimers();
+        }
+      };
+      const onWinEnd = (ev) => {
+        if (ev.type === "blur" || ev.pointerId === pointerId) {
+          clearLongPressTimers();
+        }
+      };
+      window.addEventListener("pointermove", onWinMove, { passive: true });
+      window.addEventListener("pointerup", onWinEnd, { passive: true });
+      window.addEventListener("pointercancel", onWinEnd, { passive: true });
+      window.addEventListener("blur", onWinEnd);
+      longPressCleanupRef.current = () => {
+        window.removeEventListener("pointermove", onWinMove);
+        window.removeEventListener("pointerup", onWinEnd);
+        window.removeEventListener("pointercancel", onWinEnd);
+        window.removeEventListener("blur", onWinEnd);
+      };
+      pressFeedbackTimerRef.current = setTimeout(() => {
+        pressTargetRef.current = 0.975;
+        startSpring();
+      }, 80);
+      longPressTimerRef.current = setTimeout(() => {
+        if (longPressCleanupRef.current) {
+          longPressCleanupRef.current();
+          longPressCleanupRef.current = null;
+        }
+        longPressTimerRef.current = null;
+        pressTargetRef.current = 1;
+        dragStateRef.current = null;
+        suppressClickRef.current = true;
+        onEnterEditModeRef.current?.();
+      }, 420);
+    }
+
+    if (!swipeEnabled || total <= 1) return;
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startPos: posRef.current,
+      baseIdx: safeIndex,
+      active: false,
+      moved: 0,
+      samples: [{ x: e.clientX, t: performance.now() }],
+    };
+  }
+
+  function handlePointerMove(e) {
+    const st = dragStateRef.current;
+    if (!st || st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    st.moved = Math.max(st.moved, Math.abs(dx), Math.abs(dy));
+
+    if (st.moved > 14) {
+      clearLongPressTimers();
+    }
+
+    if (!st.active) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        dragStateRef.current = null;
         return;
       }
-      setNavDir(dir);
-      setPrevSlide(old);
-      const t = setTimeout(() => setPrevSlide(null), 480);
-      return () => clearTimeout(t);
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        st.active = true;
+        draggingRef.current = true;
+        stopSpring();
+        setIsSwiping(true);
+        try {
+          stageRef.current?.setPointerCapture(e.pointerId);
+        } catch { }
+      } else {
+        return;
+      }
     }
-    lastSlideRef.current = currentSlide;
-    lastIndexRef.current = safeIndex;
-  }, [currentSlide, safeIndex, total]);
+
+    const now = performance.now();
+    st.samples.push({ x: e.clientX, t: now });
+    while (st.samples.length > 2 && now - st.samples[0].t > 120) {
+      st.samples.shift();
+    }
+
+    const stepPx = getStepPx();
+    const rawPos = st.startPos - dx / stepPx;
+    const clampedPos = applyRubberBand(rawPos, 0, Math.max(0, total - 1));
+    posRef.current = clampedPos;
+    applyCardTransforms(clampedPos, editProgRef.current);
+    syncAnimSpan(clampedPos);
+  }
+
+  function finishPointerDrag(e) {
+    clearLongPressTimers();
+    const st = dragStateRef.current;
+    if (!st || st.pointerId !== e.pointerId) return;
+    dragStateRef.current = null;
+    if (!st.active) return;
+
+    draggingRef.current = false;
+    setIsSwiping(false);
+    suppressClickRef.current = st.moved > 10;
+    try {
+      stageRef.current?.releasePointerCapture(e.pointerId);
+    } catch { }
+
+    const stepPx = getStepPx();
+    const samples = st.samples;
+    let velSlides = 0;
+    if (samples.length >= 2) {
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const dtSec = Math.max(0.016, (last.t - first.t) / 1000);
+      const vxPxPerSec = (last.x - first.x) / dtSec;
+      velSlides = Math.max(-8, Math.min(8, -vxPxPerSec / stepPx));
+    }
+
+    const curPos = posRef.current;
+    let nextIdx;
+    if (velSlides > 0.65) {
+      nextIdx = Math.floor(curPos) + 1;
+    } else if (velSlides < -0.65) {
+      nextIdx = Math.ceil(curPos) - 1;
+    } else if (curPos - st.baseIdx > 0.2) {
+      nextIdx = st.baseIdx + 1;
+    } else if (st.baseIdx - curPos > 0.2) {
+      nextIdx = st.baseIdx - 1;
+    } else {
+      nextIdx = Math.round(curPos);
+    }
+    nextIdx = Math.max(0, Math.min(total - 1, nextIdx));
+
+    velRef.current = velSlides;
+    targetRef.current = nextIdx;
+    if (nextIdx !== safeIndex && onSelectIndex) {
+      onSelectIndex(nextIdx);
+    }
+    startSpring();
+  }
+
+  function handleWheel(e) {
+    if (!swipeEnabled || total <= 1) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) <= 4) return;
+    const now = performance.now();
+    if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
+    wheelResetTimerRef.current = setTimeout(() => {
+      wheelAccRef.current = 0;
+    }, 180);
+
+    if (now < wheelCooldownRef.current) return;
+    wheelAccRef.current += e.deltaX;
+    if (Math.abs(wheelAccRef.current) >= 45) {
+      const dir = wheelAccRef.current > 0 ? 1 : -1;
+      const nextIdx = Math.max(0, Math.min(total - 1, safeIndex + dir));
+      wheelAccRef.current = 0;
+      wheelCooldownRef.current = now + 420;
+      if (nextIdx !== safeIndex && onSelectIndex) {
+        onSelectIndex(nextIdx);
+      }
+    }
+  }
+
+  function handleClickCapture(e) {
+    if (e.target.closest(".home-edit-card-actions")) return;
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
 
   if (total === 0) {
     return (
       <div className="slide-player-empty">
         <h2>Geen dia&apos;s ingeladen</h2>
-        <p>Laad een .ww-presentatiebestand in via Instellingen &gt; Dia&apos;s.</p>
+        <p>Voeg een dia toe via het Apps-menu onderaan.</p>
       </div>
     );
   }
 
-  return (
-    <div
-      className={`slide-player ${isDraggingOver ? "dragging-over" : ""}`}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-    >
-      <div className="slide-stage">
-        {activePrev && (
-          <div
-            key={`prev-${activePrev.id}`}
-            className={activeDir === "prev" ? "slide-card-back-out" : "slide-card-push-out"}
-          >
-            <SlideView slide={activePrev} />
-          </div>
-        )}
-        <div
-          key={`cur-${currentSlide.id || safeIndex}`}
-          className={
-            activePrev
-              ? activeDir === "prev"
-                ? "slide-card-back-in"
-                : "slide-card-push-in"
-              : "slide-card-anim"
-          }
-        >
-          <SlideView
-            slide={currentSlide}
-            editable={editable}
-            onUpdate={onUpdateSlide}
-            onVideoEnded={onVideoEnded}
-            teamMembers={teamMembers}
-          />
-        </div>
-      </div>
+  const mountedSet = new Set();
+  for (let i = Math.max(0, safeIndex - 1); i <= Math.min(total - 1, safeIndex + 1); i++) {
+    mountedSet.add(i);
+  }
+  for (let i = Math.max(0, animSpan[0]); i <= Math.min(total - 1, animSpan[1]); i++) {
+    mountedSet.add(i);
+  }
+  const mountedIndices = Array.from(mountedSet).sort((a, b) => a - b);
 
-      {dropError && <div className="slide-error-toast">{dropError}</div>}
+  return (
+    <div className="slide-player">
+      <div
+        ref={stageRef}
+        className={`slide-stage slide-carousel-stage${swipeEnabled && total > 1 ? " is-swipeable" : ""}${isSwiping ? " is-swiping" : ""}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishPointerDrag}
+        onPointerCancel={finishPointerDrag}
+        onDragStart={(e) => { if (!editable) e.preventDefault(); }}
+        onContextMenu={(e) => { if (!editable) e.preventDefault(); }}
+        onWheel={handleWheel}
+        onClickCapture={handleClickCapture}
+      >
+        {mountedIndices.map((idx) => {
+          const slide = slides[idx];
+          if (!slide) return null;
+          return (
+            <Fragment key={slide.id || idx}>
+              <div
+                ref={(el) => {
+                  if (el) cardRefs.current.set(idx, el);
+                  else cardRefs.current.delete(idx);
+                }}
+                className={`slide-card-anim slide-carousel-card${editMode && idx === safeIndex ? " is-home-edit-active" : ""}`}
+                onClick={
+                  editMode
+                    ? () => {
+                        if (idx !== safeIndex) {
+                          onSelectIndex?.(idx);
+                        } else {
+                          onExitEditMode?.();
+                        }
+                      }
+                    : undefined
+                }
+              >
+                <SlideView
+                  slide={slide}
+                  editable={editable && idx === safeIndex}
+                  onUpdate={idx === safeIndex ? onUpdateSlide : undefined}
+                />
+              </div>
+              {(onEditSlide || onDeleteSlide) && (
+                <div
+                  ref={(el) => {
+                    if (el) actionRefs.current.set(idx, el);
+                    else actionRefs.current.delete(idx);
+                  }}
+                  className="home-edit-card-actions"
+                  aria-hidden={!editMode}
+                >
+                  {onEditSlide && (
+                    <button
+                      type="button"
+                      className="home-edit-icon-btn"
+                      title="Aanpassen"
+                      aria-label="Aanpassen"
+                      tabIndex={editMode ? 0 : -1}
+                      onClick={() => onEditSlide(idx)}
+                    >
+                      <span className="material-symbols-rounded" aria-hidden="true">
+                        edit
+                      </span>
+                    </button>
+                  )}
+                  {onDeleteSlide && (
+                    <button
+                      type="button"
+                      className="home-edit-icon-btn is-danger"
+                      title="Pagina verwijderen"
+                      aria-label="Pagina verwijderen"
+                      tabIndex={editMode ? 0 : -1}
+                      disabled={total <= 1}
+                      onClick={() => onDeleteSlide(idx)}
+                    >
+                      <span className="material-symbols-rounded" aria-hidden="true">
+                        delete
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import slidesAppLogo from "./assets/slides-app-logo.svg";
 
 function FlowDiagram({ steps }) {
   return (
@@ -281,7 +280,7 @@ export function DocsPage({ fontMode }) {
     >
       <header className="toolbar top-toolbar visible">
         <div className="toolbar-status-group" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <img src={slidesAppLogo} alt="" style={{ width: 24, height: 24, borderRadius: 6 }} />
+          <span className="material-symbols-rounded" aria-hidden="true">dashboard</span>
           <span style={{ fontWeight: 700, fontSize: 16 }}>WachtWijs Docs</span>
         </div>
         <div className="toolbar-group" />

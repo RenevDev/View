@@ -75,7 +75,7 @@ export function SlideReorderSheet({
                 : isCurrent
                   ? "1px solid color-mix(in srgb, var(--accent, #2563eb) 45%, transparent)"
                   : "1px solid transparent",
-              opacity: isDragging ? 0.45 : s.hidden ? 0.6 : 1,
+              opacity: isDragging ? 0.45 : 1,
               cursor: "grab",
               transition: "border-color 0.15s ease, opacity 0.15s ease",
             }}
@@ -147,25 +147,6 @@ export function SlideReorderSheet({
               >
                 <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
                   arrow_downward
-                </span>
-              </button>
-              <button
-                type="button"
-                className="weather-test-chip"
-                title={s.hidden ? "Dia tonen" : "Dia verbergen"}
-                style={{
-                  width: 32,
-                  height: 32,
-                  padding: 0,
-                  borderRadius: "999px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-                onClick={() => onToggleHideSlide?.(idx)}
-              >
-                <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
-                  {s.hidden ? "visibility_off" : "visibility"}
                 </span>
               </button>
             </div>

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { BottomSheet, SettingsRow, SettingsSection } from "./ui";
-import slidesAppLogo from "./assets/slides-app-logo.svg";
 
 export function QrLandingPage({ fontMode }) {
   const [pendingLink, setPendingLink] = useState(null);
@@ -62,9 +61,9 @@ export function QrLandingPage({ fontMode }) {
             paddingTop: 8,
           }}
         >
-          <img src={slidesAppLogo} alt="" style={{ width: 56, height: 56, borderRadius: 16 }} />
+          <span className="material-symbols-rounded" style={{ color: "#ffffff", fontSize: 44 }} aria-hidden="true">dashboard</span>
           <span style={{ color: "#ffffff", fontSize: 28, fontWeight: 700, letterSpacing: "-0.01em" }}>
-            WachtWijs
+            Renev View
           </span>
         </div>
 

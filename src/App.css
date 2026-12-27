@@ -102,6 +102,7 @@ body,
   height: 100%;
   padding: 10px;
   font-family: var(--font-sans);
+  overflow: hidden;
 }
 
 .workspace-row {
@@ -5046,4 +5047,1082 @@ body,
 .screen[data-slide-locked="true"] .beta-canvas-frame {
   pointer-events: none;
   user-select: none;
+}
+
+/* Apple Home View stijl interactieve veer-carrousel */
+.content-box:has(.slide-player),
+.slide-player,
+.slide-carousel-stage,
+.main-column:has(.slide-player),
+.content-row:has(.slide-player),
+.screen[data-beta-ui="false"] .beta-canvas-frame,
+.screen[data-beta-ui="false"] .beta-canvas-inner {
+  overflow: visible !important;
+  border-radius: 0 !important;
+  contain: none !important;
+}
+
+.slide-carousel-stage {
+  position: relative;
+  animation: none;
+}
+
+.right-sidebar-column:not(.is-hidden) {
+  position: relative;
+  z-index: 6;
+  background-color: var(--bg);
+  contain: none;
+}
+
+.right-sidebar-column.is-hidden {
+  background-color: transparent;
+}
+
+.slide-image-box {
+  position: relative;
+  z-index: 6;
+}
+
+.left-toolbar {
+  position: relative;
+  z-index: 12;
+  background-color: var(--bg);
+}
+
+.top-toolbar {
+  position: relative;
+  z-index: 30;
+}
+
+.slide-carousel-stage.is-swipeable {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.slide-carousel-stage.is-swiping {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.slide-carousel-stage.is-swipeable img {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.slide-carousel-card {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.slide-nav-dock {
+  width: fit-content;
+  align-self: center;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  contain: none;
+  position: relative;
+  z-index: 8;
+  justify-content: center;
+  gap: 10px;
+}
+
+.slide-nav-dot {
+  appearance: none;
+  border: none;
+  padding: 0;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background-color: currentColor;
+  opacity: 0.24;
+  cursor: pointer;
+  transition:
+    width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s ease,
+    transform 0.2s ease;
+}
+
+.slide-nav-dot:hover {
+  opacity: 0.55;
+}
+
+.slide-nav-dot.is-active {
+  width: 28px;
+  opacity: 1;
+}
+
+/* Onderste dock-rij met App-knop linksonder en gecentreerd pagina-dockje */
+.bottom-dock-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 32px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 8;
+}
+
+.bottom-dock-left {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.bottom-dock-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bottom-dock-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bottom-dock-app-btn {
+  appearance: none;
+  border: none;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--fg);
+  color: var(--box-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bottom-dock-app-btn .material-symbols-rounded {
+  font-size: 19px;
+}
+
+/* Apps BottomSheet styling & rAF-veer animatie */
+.ww-sheet-panel {
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ww-sheet-handle {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.22;
+  align-self: center;
+  flex-shrink: 0;
+  margin-bottom: -4px;
+}
+
+.app-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 6px 0 4px;
+}
+
+.app-sheet-widget-2x2 {
+  grid-column: span 2;
+  grid-row: span 2;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.app-sheet-grid > * {
+  touch-action: none;
+  user-select: none;
+}
+
+.app-sheet-grid .is-dragging {
+  opacity: 0.6;
+  transform: scale(1.04);
+  z-index: 5;
+}
+
+.app-sheet-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.app-sheet-widgets-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.app-widget-time {
+  font-size: 68px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-sheet-tile {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.app-sheet-tile-circle {
+  width: 100%;
+  height: 100%;
+  padding: 24%;
+  box-sizing: border-box;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(128, 128, 128, 0.11);
+  border: 2px solid transparent;
+  transition: border-color 0.18s ease;
+}
+
+.app-sheet-tile-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.app-sheet-tile.is-active .app-sheet-tile-circle {
+  border-color: var(--box-fg, #141414);
+}
+
+/* Apple Home Screen / Lock Screen stijl bewerkmodus */
+.screen[data-home-edit="true"] .slide-carousel-card {
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.2);
+}
+
+.screen[data-home-edit="true"] .slide-carousel-card.is-home-edit-active {
+  box-shadow:
+    0 0 0 2px var(--box-fg, #141414),
+    0 24px 64px rgba(0, 0, 0, 0.26);
+}
+
+@keyframes homeEditBarFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.home-edit-top-bar {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  height: 32px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  animation: homeEditBarFade 0.22s ease both;
+}
+
+.home-edit-top-bar > *,
+.home-edit-top-actions > * {
+  pointer-events: auto;
+}
+
+.home-edit-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-edit-bottom-spacer {
+  width: 100%;
+  height: 32px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.home-edit-card-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  will-change: transform, opacity;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.home-edit-card-actions .home-edit-icon-btn {
+  width: 64px;
+  height: 64px;
+}
+
+.home-edit-card-actions .home-edit-icon-btn .material-symbols-rounded {
+  font-size: 28px;
+}
+
+.home-edit-pill {
+  appearance: none;
+  border: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--fg, #f4f3ee);
+  color: var(--box-fg, #141414);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.home-edit-pill .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.home-edit-icon-btn {
+  appearance: none;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--fg, #f4f3ee);
+  color: var(--box-fg, #141414);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.home-edit-icon-btn .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.home-edit-icon-btn.is-danger {
+  color: #dc2626;
+}
+
+.home-edit-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Home Assistant web-app */
+.content-box:has(.ha-app-shell) {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ha-app-shell {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--fg);
+  color: var(--box-fg);
+}
+
+.ha-iframe {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  border: 0;
+  display: block;
+  background: var(--fg);
+}
+
+.ha-setup-wrap {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.ha-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  max-width: 340px;
+}
+
+.ha-empty-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.ha-empty-state h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.ha-empty-state p {
+  margin: 0 0 6px;
+  font-size: 14px;
+  opacity: 0.65;
+  line-height: 1.45;
+}
+
+.ha-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  opacity: 0.78;
+}
+
+.ha-loading-state p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* Store & Web-app M3 styling (sluit aan op Dia bewerken & Instellingen) */
+.m3-sidebar-icon.badge-purple {
+  background-color: #ddd0fc;
+  color: #3e247a;
+}
+
+.store-settings-list {
+  max-width: 780px;
+}
+
+.store-header-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  flex-shrink: 0;
+}
+
+.store-header-add-btn .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.store-m3-row {
+  gap: 16px;
+}
+
+.store-m3-lead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.store-preview-m3-row {
+  justify-content: flex-start;
+  gap: 14px;
+}
+
+.store-m3-icon {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: var(--fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.store-app-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.store-app-icon-img.is-favicon {
+  border-radius: 7px;
+}
+
+.store-monogram {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.app-sheet-tile-circle.has-custom-app {
+  padding: 22%;
+}
+
+.app-sheet-tile-circle .store-app-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.app-sheet-tile-circle .store-monogram {
+  border-radius: 999px;
+  font-size: 26px;
+}
+
+.store-m3-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.store-install-btn {
+  background-color: var(--md-sys-color-primary, #2563eb);
+  color: var(--md-sys-color-on-primary, #ffffff);
+}
+
+.store-install-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.store-secondary-btn {
+  background-color: var(--fg-muted);
+  color: var(--box-fg);
+}
+
+.store-danger-btn {
+  background-color: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+}
+
+.store-icon-action {
+  appearance: none;
+  border: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background-color: var(--fg);
+  color: var(--box-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.store-icon-action.is-danger {
+  background-color: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+}
+
+.store-icon-action .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.store-error-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.store-error-row .material-symbols-rounded {
+  font-size: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.store-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.store-sheet-footer-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Afbeelding & Diavoorstelling editor */
+.img-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.img-editor-card.is-drop-active,
+.img-editor-dropzone.is-drop-active,
+.ss-editor-grid.is-drop-active {
+  outline: 2px solid var(--md-sys-color-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+.img-editor-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--slide-aspect, 16 / 9);
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.img-editor-preview img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.img-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.img-editor-dropzone {
+  appearance: none;
+  border: none;
+  width: 100%;
+  padding: 30px 20px;
+  border-radius: 20px;
+  background-color: var(--fg-muted);
+  color: var(--box-fg);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.img-editor-dropzone .material-symbols-rounded {
+  font-size: 32px;
+  opacity: 0.72;
+  margin-bottom: 2px;
+}
+
+.img-editor-dropzone strong {
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.img-editor-dropzone span:last-child {
+  font-size: 0.82rem;
+  opacity: 0.62;
+}
+
+.img-bg-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.img-bg-swatch {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(128, 128, 128, 0.28);
+  padding: 0;
+  cursor: pointer;
+}
+
+.img-bg-swatch.is-active {
+  border-color: var(--md-sys-color-primary, #2563eb);
+  box-shadow: 0 0 0 2px var(--fg);
+}
+
+.img-bg-picker {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ss-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ss-thumb {
+  position: relative;
+  aspect-ratio: var(--slide-aspect, 16 / 9);
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+}
+
+.ss-thumb.is-dragging {
+  opacity: 0.4;
+}
+
+.ss-thumb.is-over {
+  outline: 2px solid var(--md-sys-color-primary, #2563eb);
+  outline-offset: -2px;
+}
+
+.ss-thumb img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ss-thumb-index {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-thumb-actions {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ss-thumb-btn {
+  appearance: none;
+  border: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ss-thumb-btn.is-danger {
+  background: rgba(220, 38, 38, 0.88);
+}
+
+.ss-thumb-btn .material-symbols-rounded {
+  font-size: 14px;
+}
+
+.ss-add-tile {
+  appearance: none;
+  border: none;
+  aspect-ratio: var(--slide-aspect, 16 / 9);
+  border-radius: 14px;
+  background-color: var(--fg-muted);
+  color: var(--box-fg);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.ss-add-tile .material-symbols-rounded {
+  font-size: 22px;
+  opacity: 0.75;
+}
+
+/* Home Assistant onderbalk toggle & Native Kamers */
+.ha-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--fg);
+  gap: 2px;
+}
+
+.ha-mode-btn {
+  appearance: none;
+  border: none;
+  height: 26px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--box-fg);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.ha-mode-btn.is-active {
+  background-color: var(--box-fg);
+  color: var(--fg);
+  opacity: 1;
+}
+
+.ha-native-shell {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  color: var(--box-fg, #181816);
+}
+
+.ha-native-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 1060px;
+  margin: 0 auto;
+}
+
+.ha-room-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ha-room-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.ha-room-header h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ha-room-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ha-room-meta {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.ha-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ha-device-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.ha-device-tile {
+  appearance: none;
+  border: none;
+  background-color: color-mix(in srgb, var(--box-fg, #181816) 8%, var(--fg, #ffffff));
+  color: var(--box-fg, #181816);
+  border-radius: 22px;
+  padding: 16px;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.ha-device-tile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ha-device-tile:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ha-device-tile.is-on {
+  background-color: var(--accent, var(--md-sys-color-primary, #2563eb));
+  color: #ffffff;
+}
+
+.ha-device-tile.is-on.is-light {
+  background-color: #f59e0b;
+  color: #181816;
+}
+
+.ha-device-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ha-device-tile.is-on .ha-device-icon {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ha-device-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ha-device-name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ha-device-state {
+  font-size: 12px;
+  opacity: 0.72;
+}
+
+.ha-native-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ha-native-toolbar h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.ha-device-tile-wrap {
+  position: relative;
+  display: flex;
+}
+
+.ha-device-tile-wrap .ha-device-tile {
+  width: 100%;
+}
+
+.ha-device-hide-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ha-device-hide-btn .material-symbols-rounded {
+  font-size: 14px;
+}
+
+.ha-rooms-sidebar {
+  overflow-y: auto;
+  max-height: 100%;
+  justify-content: flex-start;
 }

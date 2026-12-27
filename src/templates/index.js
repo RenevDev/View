@@ -4,10 +4,12 @@ import TitleTemplate from "./TitleTemplate";
 import TitleSmallTemplate from "./TitleSmallTemplate";
 import TextTemplate from "./TextTemplate";
 import ImageTemplate from "./ImageTemplate";
-import YouTubeTemplate from "./YouTubeTemplate";
-import VimeoTemplate from "./VimeoTemplate";
-import VideoTemplate from "./VideoTemplate";
-import PresentTodayTemplate from "./PresentTodayTemplate";
+import SlideshowTemplate from "./SlideshowTemplate";
+import CalendarTemplate from "./CalendarTemplate";
+import ClockHubTemplate from "./ClockHubTemplate";
+import AnalogClockTemplate from "./AnalogClockTemplate";
+import PhotoClockTemplate from "./PhotoClockTemplate";
+import WidgetsTemplate from "./WidgetsTemplate";
 
 export const WW_TEMPLATES = [
   {
@@ -39,25 +41,46 @@ export const WW_TEMPLATES = [
     fields: ["image"],
   },
   {
-    id: "youtube",
-    category: "Video",
-    name: "YouTube",
-    description: "YouTube-video op volledig scherm.",
-    fields: ["videoUrl"],
+    id: "slideshow",
+    category: "Afbeelding",
+    name: "Diavoorstelling",
+    description: "Wissel automatisch tussen meerdere foto's.",
+    fields: ["images"],
   },
   {
-    id: "vimeo",
-    category: "Video",
-    name: "Vimeo",
-    description: "Vimeo-video op volledig scherm.",
-    fields: ["videoUrl"],
+    id: "photo-clock",
+    category: "Klok & Widgets",
+    name: "Foto met tijd",
+    description: "Grote digitale klok over een foto met optioneel onderschrift.",
+    fields: ["image", "title", "subtitle"],
   },
   {
-    id: "video",
-    category: "Video",
-    name: "Video upload",
-    description: "Eigen video (.mp4 / .webm) op volledig scherm.",
-    fields: ["videoUrl"],
+    id: "clock-hub",
+    category: "Klok & Widgets",
+    name: "Klok & Weer",
+    description: "Datum, analoge en digitale klok samen met het actuele weer.",
+    fields: ["location", "country"],
+  },
+  {
+    id: "clock-analog",
+    category: "Klok & Widgets",
+    name: "Analoge klok",
+    description: "Grote grafische of minimalistische analoge klok.",
+    fields: ["clockStyle"],
+  },
+  {
+    id: "calendar",
+    category: "Klok & Widgets",
+    name: "Kalender",
+    description: "Overzichtelijke maandkalender met live tijd.",
+    fields: [],
+  },
+  {
+    id: "widgets",
+    category: "Klok & Widgets",
+    name: "Widgets",
+    description: "Voeg 2×2 widgets toe zoals klok, datum, weer, kalender en notitie.",
+    fields: ["widgets"],
   },
   {
     id: "weather-detail",
@@ -65,13 +88,6 @@ export const WW_TEMPLATES = [
     name: "Weer",
     description: "Actueel weer met temperatuur, zonsondergang, wind en vochtigheid.",
     fields: ["location", "country", "useFahrenheit"],
-  },
-  {
-    id: "present-today",
-    category: "Overige",
-    name: "Vandaag aanwezig",
-    description: "Toont wie er vandaag aanwezig is met foto en functie.",
-    fields: ["title"],
   },
 ];
 
@@ -81,8 +97,10 @@ export const TEMPLATE_COMPONENTS = {
   "title-small": TitleSmallTemplate,
   text: TextTemplate,
   image: ImageTemplate,
-  youtube: YouTubeTemplate,
-  vimeo: VimeoTemplate,
-  video: VideoTemplate,
-  "present-today": PresentTodayTemplate,
+  slideshow: SlideshowTemplate,
+  "photo-clock": PhotoClockTemplate,
+  "clock-hub": ClockHubTemplate,
+  "clock-analog": AnalogClockTemplate,
+  calendar: CalendarTemplate,
+  widgets: WidgetsTemplate,
 };

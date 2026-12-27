@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="rvStoreGrad" x1="72" y1="64" x2="440" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+  </defs>
+  <rect x="64" y="132" width="384" height="328" rx="76" fill="url(#rvStoreGrad)" />
+  <path
+    d="M176 156v-24c0-44.183 35.817-80 80-80s80 35.817 80 80v24"
+    stroke="#FFFFFF"
+    stroke-width="34"
+    stroke-linecap="round"
+  />
+  <path
+    d="M256 226v120m0 0-48-48m48 48 48-48"
+    stroke="#FFFFFF"
+    stroke-width="34"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

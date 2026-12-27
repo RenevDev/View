@@ -48,7 +48,7 @@ export function getAppMode() {
   ) {
     return window.__WACHTWIJS_DEFAULT_MODE__;
   }
-  return isTauriRuntime() ? "player" : "full";
+  return "full";
 }
 
 export function setAppMode(mode) {
