@@ -1307,7 +1307,10 @@ function App() {
   const [appDrawerSubView, setAppDrawerSubView] = useState(null); // null | "gallery" | { type: "config", widgetId: string }
   const [galleryWidgetSize, setGalleryWidgetSize] = useState("2x2");
   const [haEntitiesList, setHaEntitiesList] = useState([]);
+  const appGridRef = useRef(null);
   const [appDragKey, setAppDragKey] = useState(null);
+  const [appDragOffset, setAppDragOffset] = useState({ x: 0, y: 0 });
+  const [appDropTarget, setAppDropTarget] = useState(null);
   const appDragSuppressClickRef = useRef(false);
   const [appMenuOrder, setAppMenuOrder] = useState(() => {
     try {
@@ -1319,17 +1322,164 @@ function App() {
     } catch {}
     return [];
   });
-  const appMenuOrderRef = useRef(appMenuOrder);
-  appMenuOrderRef.current = appMenuOrder;
+  const [appGridLayout, setAppGridLayout] = useState(() => {
+    try {
+      const raw = localStorage.getItem("renev_view_app_grid_layout");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return {};
+  });
 
-  function startAppGridPointerDrag(e, key, currentKeys) {
+  function canPlaceInGrid(occupied, col, row, w, h) {
+    if (col < 0 || row < 0 || col + w > 4) return false;
+    for (let r = row; r < row + h; r++) {
+      for (let c = col; c < col + w; c++) {
+        if (occupied.has(`${c},${r}`)) return false;
+      }
+    }
+    return true;
+  }
+
+  function markGridOccupied(occupied, col, row, w, h) {
+    for (let r = row; r < row + h; r++) {
+      for (let c = col; c < col + w; c++) {
+        occupied.add(`${c},${r}`);
+      }
+    }
+  }
+
+  function findFirstFreeGridSlot(occupied, w, h) {
+    for (let row = 0; row < 60; row++) {
+      for (let col = 0; col <= 4 - w; col++) {
+        if (canPlaceInGrid(occupied, col, row, w, h)) {
+          return { col, row };
+        }
+      }
+    }
+    return { col: 0, row: 0 };
+  }
+
+  function computeAppGridLayout(entries, savedLayout) {
+    const occupied = new Set();
+    const placed = [];
+    const withPos = [];
+    const withoutPos = [];
+
+    for (const entry of entries) {
+      const pos = savedLayout?.[entry.key];
+      if (
+        pos &&
+        Number.isInteger(pos.col) &&
+        Number.isInteger(pos.row) &&
+        pos.col >= 0 &&
+        pos.row >= 0 &&
+        pos.col + entry.w <= 4
+      ) {
+        withPos.push({ entry, col: pos.col, row: pos.row });
+      } else {
+        withoutPos.push(entry);
+      }
+    }
+
+    withPos.sort((a, b) => a.row - b.row || a.col - b.col);
+
+    for (const item of withPos) {
+      const { entry, col, row } = item;
+      const slot = canPlaceInGrid(occupied, col, row, entry.w, entry.h)
+        ? { col, row }
+        : findFirstFreeGridSlot(occupied, entry.w, entry.h);
+      markGridOccupied(occupied, slot.col, slot.row, entry.w, entry.h);
+      placed.push({ ...entry, ...slot });
+    }
+
+    const orderMap = new Map(appMenuOrder.map((k, i) => [k, i]));
+    withoutPos.sort((a, b) => {
+      const ai = orderMap.has(a.key) ? orderMap.get(a.key) : 9999;
+      const bi = orderMap.has(b.key) ? orderMap.get(b.key) : 9999;
+      return ai - bi;
+    });
+
+    for (const entry of withoutPos) {
+      const slot = findFirstFreeGridSlot(occupied, entry.w, entry.h);
+      markGridOccupied(occupied, slot.col, slot.row, entry.w, entry.h);
+      placed.push({ ...entry, ...slot });
+    }
+
+    const maxRow = placed.reduce((acc, p) => Math.max(acc, p.row + p.h), 0);
+    return { placed, occupied, maxRow };
+  }
+
+  function commitAppGridDrop(placedItems, dragKey, targetCol, targetRow) {
+    const dragged = placedItems.find((p) => p.key === dragKey);
+    if (!dragged) return;
+    const clampedCol = Math.max(0, Math.min(4 - dragged.w, targetCol));
+    const clampedRow = Math.max(0, targetRow);
+    const others = placedItems.filter((p) => p.key !== dragKey);
+
+    const overlaps = (aCol, aRow, aW, aH, bCol, bRow, bW, bH) =>
+      aCol < bCol + bW && aCol + aW > bCol && aRow < bRow + bH && aRow + aH > bRow;
+
+    const overlapping = others.filter((o) =>
+      overlaps(clampedCol, clampedRow, dragged.w, dragged.h, o.col, o.row, o.w, o.h)
+    );
+
+    const nextLayout = {};
+    const occupied = new Set();
+
+    nextLayout[dragged.key] = { col: clampedCol, row: clampedRow };
+    markGridOccupied(occupied, clampedCol, clampedRow, dragged.w, dragged.h);
+
+    if (
+      dragged.w === 1 &&
+      dragged.h === 1 &&
+      overlapping.length === 1 &&
+      overlapping[0].w === 1 &&
+      overlapping[0].h === 1
+    ) {
+      const targetItem = overlapping[0];
+      nextLayout[targetItem.key] = { col: dragged.col, row: dragged.row };
+      markGridOccupied(occupied, dragged.col, dragged.row, targetItem.w, targetItem.h);
+      for (const o of others) {
+        if (o.key === targetItem.key) continue;
+        nextLayout[o.key] = { col: o.col, row: o.row };
+        markGridOccupied(occupied, o.col, o.row, o.w, o.h);
+      }
+    } else {
+      const overlappingKeys = new Set(overlapping.map((o) => o.key));
+      for (const o of others) {
+        if (overlappingKeys.has(o.key)) continue;
+        if (canPlaceInGrid(occupied, o.col, o.row, o.w, o.h)) {
+          nextLayout[o.key] = { col: o.col, row: o.row };
+          markGridOccupied(occupied, o.col, o.row, o.w, o.h);
+        } else {
+          overlappingKeys.add(o.key);
+        }
+      }
+      for (const o of others) {
+        if (!overlappingKeys.has(o.key)) continue;
+        const slot = findFirstFreeGridSlot(occupied, o.w, o.h);
+        nextLayout[o.key] = slot;
+        markGridOccupied(occupied, slot.col, slot.row, o.w, o.h);
+      }
+    }
+
+    setAppGridLayout(nextLayout);
+    try {
+      localStorage.setItem("renev_view_app_grid_layout", JSON.stringify(nextLayout));
+    } catch {}
+  }
+
+  function startAppGridPointerDrag(e, draggedItem, placedItems) {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     if (e.target.closest("input, textarea, select, .app-sheet-remove-badge")) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const pointerId = e.pointerId;
     let moved = false;
-    let liveKeys = [...currentKeys];
+    let latestTarget = { col: draggedItem.col, row: draggedItem.row };
 
     let longPressTimer = !appDrawerEditMode
       ? setTimeout(() => {
@@ -1348,29 +1498,38 @@ function App() {
       }
     };
 
+    const computeTarget = (clientX, clientY) => {
+      const gridEl = appGridRef.current;
+      if (!gridEl) return latestTarget;
+      const rect = gridEl.getBoundingClientRect();
+      const gap = 14;
+      const cellW = (rect.width - gap * 3) / 4;
+      if (cellW <= 0) return latestTarget;
+      const step = cellW + gap;
+      const itemCenterOffsetX = ((draggedItem.w - 1) * step) / 2;
+      const itemCenterOffsetY = ((draggedItem.h - 1) * step) / 2;
+      const relX = clientX - rect.left - itemCenterOffsetX;
+      const relY = clientY - rect.top - itemCenterOffsetY;
+      const col = Math.max(0, Math.min(4 - draggedItem.w, Math.floor(relX / step)));
+      const row = Math.max(0, Math.min(20, Math.floor(relY / step)));
+      return { col, row };
+    };
+
     const onMove = (ev) => {
       if (ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
       if (!moved) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 9) return;
+        if (Math.hypot(dx, dy) < 8) return;
         clearLongPress();
         moved = true;
         appDragSuppressClickRef.current = true;
-        setAppDragKey(key);
+        setAppDragKey(draggedItem.key);
       }
-      const els = document.elementsFromPoint(ev.clientX, ev.clientY);
-      const targetEl = els.find((el) => el.dataset && el.dataset.appGridKey);
-      const targetKey = targetEl?.dataset?.appGridKey;
-      if (targetKey && targetKey !== key) {
-        const fromIdx = liveKeys.indexOf(key);
-        const toIdx = liveKeys.indexOf(targetKey);
-        if (fromIdx !== -1 && toIdx !== -1) {
-          const next = [...liveKeys];
-          const [item] = next.splice(fromIdx, 1);
-          next.splice(toIdx, 0, item);
-          liveKeys = next;
-          setAppMenuOrder(next);
-        }
-      }
+      setAppDragOffset({ x: dx, y: dy });
+      const target = computeTarget(ev.clientX, ev.clientY);
+      latestTarget = target;
+      setAppDropTarget(target);
     };
 
     const onEnd = (ev) => {
@@ -1381,18 +1540,14 @@ function App() {
       window.removeEventListener("pointercancel", onEnd);
       window.removeEventListener("blur", onEnd);
       setAppDragKey(null);
+      setAppDragOffset({ x: 0, y: 0 });
+      setAppDropTarget(null);
       if (moved) {
-        try {
-          localStorage.setItem("wachtwijs_app_menu_order", JSON.stringify(liveKeys));
-        } catch {}
-        setTimeout(() => {
-          appDragSuppressClickRef.current = false;
-        }, 40);
-      } else {
-        setTimeout(() => {
-          appDragSuppressClickRef.current = false;
-        }, 40);
+        commitAppGridDrop(placedItems, draggedItem.key, latestTarget.col, latestTarget.row);
       }
+      setTimeout(() => {
+        appDragSuppressClickRef.current = false;
+      }, 40);
     };
 
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -3121,131 +3276,187 @@ function App() {
               })()
             ) : (
               <>
-                <div className={`app-sheet-grid${appDrawerEditMode ? " is-edit-mode" : ""}`}>
+                <div
+                  ref={appGridRef}
+                  data-no-sheet-swipe="true"
+                  className={`app-sheet-grid${appDrawerEditMode ? " is-edit-mode" : ""}`}
+                >
                   {(() => {
                     const defaultEntries = [
-                      ...appMenuWidgets.map((w, idx) => ({
-                        key: `widget:${w.id || idx}`,
-                        kind: "widget",
-                        w,
-                      })),
+                      ...appMenuWidgets.map((w, idx) => {
+                        const wSize =
+                          w?.size === "1x1" || w?.size === "2x1" ? w.size : "2x2";
+                        return {
+                          key: `widget:${w.id || idx}`,
+                          kind: "widget",
+                          wSize,
+                          w: wSize === "2x1" || wSize === "2x2" ? 2 : 1,
+                          h: wSize === "2x2" ? 2 : 1,
+                          widget: w,
+                        };
+                      }),
                       ...appItems.map((item) => ({
                         key: `app:${item.id}`,
                         kind: "app",
+                        w: 1,
+                        h: 1,
                         item,
                       })),
                     ];
-                    const orderMap = new Map(appMenuOrder.map((k, i) => [k, i]));
-                    const gridEntries = [...defaultEntries].sort((a, b) => {
-                      const ai = orderMap.has(a.key) ? orderMap.get(a.key) : 9999;
-                      const bi = orderMap.has(b.key) ? orderMap.get(b.key) : 9999;
-                      return ai - bi;
-                    });
-                    const currentKeys = gridEntries.map((e) => e.key);
 
-                    return gridEntries.map((entry) => {
-                      const isDragging = appDragKey === entry.key;
-                      const dragProps = {
-                        "data-app-grid-key": entry.key,
-                        "data-no-sheet-swipe": "true",
-                        onPointerDown: (e) => startAppGridPointerDrag(e, entry.key, currentKeys),
-                      };
+                    const { placed, occupied, maxRow } = computeAppGridLayout(
+                      defaultEntries,
+                      appGridLayout
+                    );
+                    const totalRows = Math.max(
+                      appDrawerEditMode || appDragKey ? 4 : 1,
+                      maxRow + (appDrawerEditMode || appDragKey ? 1 : 0)
+                    );
+                    const draggedItem = appDragKey
+                      ? placed.find((p) => p.key === appDragKey) || null
+                      : null;
 
-                      if (entry.kind === "widget") {
-                        const wSize =
-                          entry.w?.size === "1x1" || entry.w?.size === "2x1"
-                            ? entry.w.size
-                            : "2x2";
-                        return (
-                          <div
-                            key={entry.key}
-                            className={`app-sheet-widget-slot app-sheet-widget-${wSize}${isDragging ? " is-dragging" : ""}`}
-                            {...dragProps}
-                          >
-                            <WidgetTile
-                              widget={entry.w}
-                              compact
-                              disableAction={appDrawerEditMode}
+                    const emptyCells = [];
+                    for (let r = 0; r < totalRows; r++) {
+                      for (let c = 0; c < 4; c++) {
+                        if (!occupied.has(`${c},${r}`)) {
+                          emptyCells.push(
+                            <div
+                              key={`empty-${c}-${r}`}
+                              aria-hidden="true"
+                              className={`app-sheet-empty-cell${appDrawerEditMode || appDragKey ? " is-visible" : ""}`}
+                              style={{ gridColumn: c + 1, gridRow: r + 1 }}
                             />
-                            {appDrawerEditMode && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="app-sheet-remove-badge"
-                                  title="Widget verwijderen"
-                                  aria-label="Widget verwijderen"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    saveAppMenuWidgets(
-                                      appMenuWidgets.filter((item) => item.id !== entry.w.id)
-                                    );
-                                  }}
-                                >
-                                  <span className="material-symbols-rounded" aria-hidden="true">
-                                    remove
-                                  </span>
-                                </button>
-                                <div
-                                  className="app-sheet-widget-edit-overlay"
-                                  role="button"
-                                  tabIndex={0}
-                                  aria-label="Widget bewerken"
-                                  onClick={() => {
-                                    if (appDragSuppressClickRef.current) return;
-                                    setAppDrawerSubView({ type: "config", widgetId: entry.w.id });
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter" || e.key === " ") {
-                                      e.preventDefault();
-                                      setAppDrawerSubView({ type: "config", widgetId: entry.w.id });
-                                    }
-                                  }}
-                                >
-                                  <span className="app-sheet-widget-edit-chip">
-                                    <span className="material-symbols-rounded" style={{ fontSize: 13 }}>
-                                      tune
-                                    </span>
-                                    {wSize === "1x1" ? "1×1" : wSize === "2x1" ? "2×1" : "2×2"}
-                                  </span>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        );
+                          );
+                        }
                       }
+                    }
 
-                      const { item } = entry;
-                      return (
-                        <button
-                          key={entry.key}
-                          type="button"
-                          title={item.label}
-                          aria-label={item.label}
-                          className={`app-sheet-tile${item.active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}`}
-                          onClick={() => {
-                            if (appDragSuppressClickRef.current || appDrawerEditMode) return;
-                            item.onClick();
-                          }}
-                          {...dragProps}
-                        >
-                          <span
-                            className={`app-sheet-tile-circle${item.iconSymbol ? " app-sheet-icon-home" : ""}${item.customApp || (item.storeApp && !item.storeApp.logo) ? " has-custom-app" : ""}`}
-                          >
-                            {item.iconSymbol ? (
-                              <span className="material-symbols-rounded" aria-hidden="true">
-                                {item.iconSymbol}
+                    return (
+                      <>
+                        {emptyCells}
+                        {draggedItem && appDropTarget && (
+                          <div
+                            aria-hidden="true"
+                            className="app-sheet-drop-preview"
+                            style={{
+                              gridColumn: `${appDropTarget.col + 1} / span ${draggedItem.w}`,
+                              gridRow: `${appDropTarget.row + 1} / span ${draggedItem.h}`,
+                            }}
+                          />
+                        )}
+                        {placed.map((entry) => {
+                          const isDragging = appDragKey === entry.key;
+                          const gridStyle = {
+                            gridColumn: `${entry.col + 1} / span ${entry.w}`,
+                            gridRow: `${entry.row + 1} / span ${entry.h}`,
+                            ...(isDragging
+                              ? {
+                                  transform: `translate3d(${appDragOffset.x}px, ${appDragOffset.y}px, 0) scale(1.05)`,
+                                }
+                              : {}),
+                          };
+                          const dragProps = {
+                            "data-app-grid-key": entry.key,
+                            "data-no-sheet-swipe": "true",
+                            style: gridStyle,
+                            onPointerDown: (e) => startAppGridPointerDrag(e, entry, placed),
+                          };
+
+                          if (entry.kind === "widget") {
+                            const { widget, wSize } = entry;
+                            return (
+                              <div
+                                key={entry.key}
+                                className={`app-sheet-widget-slot app-sheet-widget-${wSize}${isDragging ? " is-dragging" : ""}`}
+                                {...dragProps}
+                              >
+                                <WidgetTile
+                                  widget={widget}
+                                  compact
+                                  disableAction={appDrawerEditMode}
+                                />
+                                {appDrawerEditMode && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="app-sheet-remove-badge"
+                                      title="Widget verwijderen"
+                                      aria-label="Widget verwijderen"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        saveAppMenuWidgets(
+                                          appMenuWidgets.filter((item) => item.id !== widget.id)
+                                        );
+                                      }}
+                                    >
+                                      <span className="material-symbols-rounded" aria-hidden="true">
+                                        remove
+                                      </span>
+                                    </button>
+                                    <div
+                                      className="app-sheet-widget-edit-overlay"
+                                      role="button"
+                                      tabIndex={0}
+                                      aria-label="Widget bewerken"
+                                      onClick={() => {
+                                        if (appDragSuppressClickRef.current) return;
+                                        setAppDrawerSubView({ type: "config", widgetId: widget.id });
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter" || e.key === " ") {
+                                          e.preventDefault();
+                                          setAppDrawerSubView({ type: "config", widgetId: widget.id });
+                                        }
+                                      }}
+                                    >
+                                      <span className="app-sheet-widget-edit-chip">
+                                        <span className="material-symbols-rounded" style={{ fontSize: 13 }}>
+                                          tune
+                                        </span>
+                                        {wSize === "1x1" ? "1×1" : wSize === "2x1" ? "2×1" : "2×2"}
+                                      </span>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            );
+                          }
+
+                          const { item } = entry;
+                          return (
+                            <button
+                              key={entry.key}
+                              type="button"
+                              title={item.label}
+                              aria-label={item.label}
+                              className={`app-sheet-tile${item.active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}`}
+                              onClick={() => {
+                                if (appDragSuppressClickRef.current || appDrawerEditMode) return;
+                                item.onClick();
+                              }}
+                              {...dragProps}
+                            >
+                              <span
+                                className={`app-sheet-tile-circle${item.iconSymbol ? " app-sheet-icon-home" : ""}${item.customApp || (item.storeApp && !item.storeApp.logo) ? " has-custom-app" : ""}`}
+                              >
+                                {item.iconSymbol ? (
+                                  <span className="material-symbols-rounded" aria-hidden="true">
+                                    {item.iconSymbol}
+                                  </span>
+                                ) : item.storeApp ? (
+                                  <StoreAppIcon app={item.storeApp} />
+                                ) : item.customApp ? (
+                                  <StoreAppIcon app={item.customApp} />
+                                ) : (
+                                  <img src={item.logo} alt="" />
+                                )}
                               </span>
-                            ) : item.storeApp ? (
-                              <StoreAppIcon app={item.storeApp} />
-                            ) : item.customApp ? (
-                              <StoreAppIcon app={item.customApp} />
-                            ) : (
-                              <img src={item.logo} alt="" />
-                            )}
-                          </span>
-                        </button>
-                      );
-                    });
+                            </button>
+                          );
+                        })}
+                      </>
+                    );
                   })()}
                 </div>
                 <div className="app-sheet-footer">

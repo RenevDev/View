@@ -5233,10 +5233,32 @@ body,
 .app-sheet-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-flow: dense;
   gap: 14px;
   padding: 6px 0 4px;
   align-items: stretch;
+  position: relative;
+}
+
+.app-sheet-empty-cell {
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  border-radius: 22px;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.app-sheet-empty-cell.is-visible {
+  visibility: visible;
+  border: 1.5px dashed color-mix(in srgb, var(--box-fg, #141414) 16%, transparent);
+  background: color-mix(in srgb, var(--box-fg, #141414) 3%, transparent);
+}
+
+.app-sheet-drop-preview {
+  border-radius: 24px;
+  border: 2px solid var(--accent, #2563eb);
+  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .app-sheet-widget-slot {
@@ -5245,26 +5267,21 @@ body,
   min-width: 0;
   padding: 0;
   background: transparent;
+  z-index: 3;
 }
 
 .app-sheet-widget-1x1 {
-  grid-column: span 1;
-  grid-row: span 1;
   aspect-ratio: 1 / 1;
   width: 100%;
   height: 100%;
 }
 
 .app-sheet-widget-2x1 {
-  grid-column: span 2;
-  grid-row: span 1;
   width: 100%;
-  min-height: 96px;
+  height: 100%;
 }
 
 .app-sheet-widget-2x2 {
-  grid-column: span 2;
-  grid-row: span 2;
   aspect-ratio: 1 / 1;
   width: 100%;
   height: 100%;
@@ -5276,9 +5293,10 @@ body,
 }
 
 .app-sheet-grid .is-dragging {
-  opacity: 0.6;
-  transform: scale(1.04);
-  z-index: 5;
+  opacity: 0.92;
+  z-index: 20;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.22));
 }
 
 @keyframes appSheetJiggle {
