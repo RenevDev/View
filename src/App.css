@@ -5233,8 +5233,33 @@ body,
 .app-sheet-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  grid-auto-flow: dense;
+  gap: 14px;
   padding: 6px 0 4px;
+  align-items: stretch;
+}
+
+.app-sheet-widget-slot {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.app-sheet-widget-1x1 {
+  grid-column: span 1;
+  grid-row: span 1;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+
+.app-sheet-widget-2x1 {
+  grid-column: span 2;
+  grid-row: span 1;
+  width: 100%;
+  min-height: 96px;
 }
 
 .app-sheet-widget-2x2 {
@@ -5243,10 +5268,6 @@ body,
   aspect-ratio: 1 / 1;
   width: 100%;
   height: 100%;
-  display: flex;
-  min-width: 0;
-  padding: 0;
-  background: transparent;
 }
 
 .app-sheet-grid > * {
@@ -5260,10 +5281,172 @@ body,
   z-index: 5;
 }
 
+@keyframes appSheetJiggle {
+  0%, 100% {
+    transform: rotate(-0.8deg);
+  }
+  50% {
+    transform: rotate(0.8deg);
+  }
+}
+
+.app-sheet-grid.is-edit-mode .app-sheet-tile:not(.is-dragging),
+.app-sheet-grid.is-edit-mode .app-sheet-widget-slot:not(.is-dragging) {
+  animation: appSheetJiggle 0.34s ease-in-out infinite;
+}
+
+.app-sheet-grid.is-edit-mode .app-sheet-widget-slot:nth-child(2n):not(.is-dragging),
+.app-sheet-grid.is-edit-mode .app-sheet-tile:nth-child(2n):not(.is-dragging) {
+  animation-delay: -0.17s;
+}
+
+.screen[data-reduce-animations="true"] .app-sheet-grid.is-edit-mode .app-sheet-tile,
+.screen[data-reduce-animations="true"] .app-sheet-grid.is-edit-mode .app-sheet-widget-slot {
+  animation: none;
+}
+
+.app-sheet-remove-badge {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 6;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid var(--fg, #f4f3ee);
+  background: #dc2626;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+.app-sheet-remove-badge .material-symbols-rounded {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.app-sheet-widget-edit-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 20px;
+  border: 2px dashed color-mix(in srgb, var(--accent, #2563eb) 65%, transparent);
+  background: color-mix(in srgb, var(--fg, #f4f3ee) 18%, transparent);
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 8px;
+}
+
+.app-sheet-widget-edit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--box-fg, #141414);
+  color: var(--fg, #ffffff);
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.app-sheet-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-sheet-header-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: none;
+  background: color-mix(in srgb, var(--box-fg, #141414) 10%, transparent);
+  color: var(--box-fg, #141414);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.app-sheet-header-pill-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: color-mix(in srgb, var(--box-fg, #141414) 10%, transparent);
+  color: var(--box-fg, #141414);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-sheet-header-pill-btn.is-primary {
+  background: var(--accent, #2563eb);
+  color: #ffffff;
+}
+
+.app-widget-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.app-widget-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.app-widget-gallery-card {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--box-fg, #141414) 12%, transparent);
+  background: color-mix(in srgb, var(--box-fg, #141414) 5%, transparent);
+  color: inherit;
+  font-family: inherit;
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+
+.app-widget-gallery-card:hover {
+  background: color-mix(in srgb, var(--box-fg, #141414) 9%, transparent);
+}
+
+.app-widget-gallery-card:active {
+  transform: scale(0.98);
+}
+
+.app-widget-gallery-preview {
+  width: 100%;
+  min-height: 92px;
+  pointer-events: none;
+  display: flex;
+}
+
 .app-sheet-footer {
   display: flex;
-  justify-content: flex-end;
-  padding-top: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
 }
 
 .app-sheet-widgets-editor {
@@ -5288,29 +5471,46 @@ body,
   color: inherit;
   font-family: inherit;
   width: 100%;
-  aspect-ratio: 1 / 1;
-  padding: 0;
+  padding: 4px 2px;
   box-sizing: border-box;
-  border-radius: 999px;
+  border-radius: 18px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 6px;
   cursor: pointer;
+  position: relative;
 }
 
 .app-sheet-tile-circle {
-  width: 100%;
-  height: 100%;
-  padding: 24%;
+  width: 72%;
+  aspect-ratio: 1 / 1;
+  padding: 20%;
   box-sizing: border-box;
-  border-radius: 999px;
+  border-radius: 26%;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(128, 128, 128, 0.11);
+  background: rgba(128, 128, 128, 0.12);
   border: 2px solid transparent;
-  transition: border-color 0.18s ease;
+  transition: border-color 0.18s ease, transform 0.14s ease;
+}
+
+.app-sheet-tile:active .app-sheet-tile-circle {
+  transform: scale(0.94);
+}
+
+.app-sheet-tile-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.88;
 }
 
 .app-sheet-tile-circle img {

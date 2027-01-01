@@ -5,13 +5,19 @@ import { describeWeatherCode } from "./WeatherDetailTemplate";
 import { isTauriEnv } from "../offline";
 
 export const WIDGET_TYPES = [
-  { type: "clock", label: "Klok", icon: "schedule" },
-  { type: "analog-clock", label: "Analoge klok", icon: "pace" },
-  { type: "date", label: "Datum", icon: "today" },
-  { type: "weather", label: "Weer", icon: "partly_cloudy_day" },
-  { type: "calendar", label: "Kalender", icon: "calendar_month" },
-  { type: "note", label: "Notitie", icon: "sticky_note_2" },
-  { type: "ha-action", label: "Home Assistant", icon: "home" },
+  { type: "clock", label: "Klok", icon: "schedule", description: "Digitale tijd en datum" },
+  { type: "analog-clock", label: "Analoge klok", icon: "pace", description: "Klassieke wijzerplaat" },
+  { type: "date", label: "Datum", icon: "today", description: "Dag van de week en datum" },
+  { type: "weather", label: "Weer", icon: "partly_cloudy_day", description: "Actuele temperatuur & weer" },
+  { type: "calendar", label: "Kalender", icon: "calendar_month", description: "Maandoverzicht met vandaag" },
+  { type: "note", label: "Notitie", icon: "sticky_note_2", description: "Korte herinnering of tekst" },
+  { type: "ha-action", label: "Home Assistant", icon: "home", description: "Schakel een apparaat of scène" },
+];
+
+export const WIDGET_SIZES = [
+  { id: "1x1", label: "1×1" },
+  { id: "2x1", label: "2×1" },
+  { id: "2x2", label: "2×2" },
 ];
 
 export const DEFAULT_PAGE_WIDGETS = [
@@ -32,7 +38,7 @@ function useLiveNow() {
   return now;
 }
 
-function WeatherWidgetContent({ location = "Amsterdam", compact = false }) {
+function WeatherWidgetContent({ location = "Amsterdam", compact = false, size = "2x2" }) {
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -76,29 +82,79 @@ function WeatherWidgetContent({ location = "Amsterdam", compact = false }) {
     };
   }, [location]);
 
+  const cityLabel = weather?.city || location || "Weer";
+  const tempText = weather ? `${weather.temp}°` : loading ? "…" : "--°";
+  const descText = weather ? describeWeatherCode(weather.code) : loading ? "Laden" : "Geen data";
+
+  if (size === "2x1") {
+    return (
+      <div className="ww-widget-wide-row">
+        <div className="ww-widget-wide-left">
+          <div className="ww-widget-label">{cityLabel}</div>
+          <div className="ww-widget-sub">{descText}</div>
+        </div>
+        <div className="ww-widget-wide-right">
+          <div className={`ww-widget-temp ${compact ? "is-compact" : ""}`}>{tempText}</div>
+          <span className="material-symbols-rounded ww-widget-icon">partly_cloudy_day</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="ww-widget-top">
-        <span className="ww-widget-label">{weather?.city || location || "Weer"}</span>
+        <span className="ww-widget-label">{cityLabel}</span>
         <span className="material-symbols-rounded ww-widget-icon">partly_cloudy_day</span>
       </div>
       <div className="ww-widget-bottom">
-        <div className={`ww-widget-temp ${compact ? "is-compact" : ""}`}>
-          {weather ? `${weather.temp}°` : loading ? "…" : "--°"}
+        <div className={`ww-widget-temp ${compact ? "is-compact" : ""} ${size === "1x1" ? "is-mini" : ""}`}>
+          {tempText}
         </div>
-        <div className="ww-widget-sub">
-          {weather ? describeWeatherCode(weather.code) : loading ? "Laden" : "Geen data"}
-        </div>
+        {size !== "1x1" && <div className="ww-widget-sub">{descText}</div>}
       </div>
     </>
   );
 }
 
-function MiniCalendarContent({ now }) {
+function MiniCalendarContent({ now, size = "2x2" }) {
   const year = now.getFullYear();
   const month = now.getMonth();
   const today = now.getDate();
   const monthName = now.toLocaleDateString("nl-NL", { month: "long" });
+  const weekday = now.toLocaleDateString("nl-NL", { weekday: "long" });
+
+  if (size === "1x1") {
+    return (
+      <>
+        <div className="ww-widget-top">
+          <span className="ww-widget-label is-accent" style={{ textTransform: "uppercase" }}>
+            {now.toLocaleDateString("nl-NL", { month: "short" })}
+          </span>
+          <span className="material-symbols-rounded ww-widget-icon">calendar_month</span>
+        </div>
+        <div className="ww-widget-bottom">
+          <div className="ww-widget-date-num is-mini">{today}</div>
+        </div>
+      </>
+    );
+  }
+
+  if (size === "2x1") {
+    return (
+      <div className="ww-widget-wide-row">
+        <div className="ww-widget-wide-left">
+          <span className="ww-widget-label is-accent" style={{ textTransform: "capitalize" }}>
+            {weekday}
+          </span>
+          <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>
+            {monthName} {year}
+          </div>
+        </div>
+        <div className="ww-widget-date-num is-compact">{today}</div>
+      </div>
+    );
+  }
 
   const firstDay = new Date(year, month, 1);
   const startOffset = (firstDay.getDay() + 6) % 7; // Maandag = 0
@@ -148,7 +204,7 @@ function loadHaConfig() {
   return null;
 }
 
-function HaActionWidgetContent({ widget, compact = false }) {
+function HaActionWidgetContent({ widget, compact = false, size = "2x2", disableAction = false }) {
   const entityId = (widget?.entityId || "").trim();
   const domain = entityId.split(".")[0] || "";
   const [entityState, setEntityState] = useState(null);
@@ -204,6 +260,7 @@ function HaActionWidgetContent({ widget, compact = false }) {
   else subtitle = "Tik om te schakelen";
 
   async function handleTrigger() {
+    if (disableAction) return;
     const cfg = loadHaConfig();
     if (!entityId || !cfg?.url || !cfg?.token || !isTauriEnv() || busy) return;
     let service = "toggle";
@@ -233,31 +290,54 @@ function HaActionWidgetContent({ widget, compact = false }) {
     }
   }
 
+  const sizeClass = `is-size-${size}`;
+
   return (
     <button
       type="button"
-      className={`ww-widget-card ww-widget-ha-btn ${compact ? "is-compact" : ""} ${isOn ? "is-on" : ""}`}
+      className={`ww-widget-card ww-widget-ha-btn ${compact ? "is-compact" : ""} ${sizeClass} ${isOn ? "is-on" : ""}`}
       onClick={handleTrigger}
-      disabled={!entityId}
+      disabled={!disableAction && !entityId}
     >
-      <div className="ww-widget-top">
-        <span className="ww-widget-label">{domain ? domain.toUpperCase() : "HA"}</span>
-        <span className="material-symbols-rounded ww-widget-icon">{icon}</span>
-      </div>
-      <div className="ww-widget-bottom">
-        <div className="ww-widget-ha-title">{title}</div>
-        <div className="ww-widget-sub">{subtitle}</div>
-      </div>
+      {size === "2x1" ? (
+        <div className="ww-widget-wide-row">
+          <div className="ww-widget-wide-left">
+            <div className="ww-widget-ha-title is-single-line">{title}</div>
+            <div className="ww-widget-sub">{subtitle}</div>
+          </div>
+          <span className="material-symbols-rounded ww-widget-icon is-large">{icon}</span>
+        </div>
+      ) : (
+        <>
+          <div className="ww-widget-top">
+            <span className="ww-widget-label">{domain ? domain.toUpperCase() : "HA"}</span>
+            <span className="material-symbols-rounded ww-widget-icon">{icon}</span>
+          </div>
+          <div className="ww-widget-bottom">
+            <div className={`ww-widget-ha-title ${size === "1x1" ? "is-mini" : ""}`}>{title}</div>
+            {size !== "1x1" && <div className="ww-widget-sub">{subtitle}</div>}
+          </div>
+        </>
+      )}
     </button>
   );
 }
 
-export function WidgetTile({ widget, compact = false }) {
+export function WidgetTile({ widget, compact = false, disableAction = false }) {
   const now = useLiveNow();
   const type = widget?.type || "clock";
+  const size = widget?.size === "1x1" || widget?.size === "2x1" ? widget.size : "2x2";
+  const sizeClass = `is-size-${size}`;
 
   if (type === "ha-action") {
-    return <HaActionWidgetContent widget={widget} compact={compact} />;
+    return (
+      <HaActionWidgetContent
+        widget={widget}
+        compact={compact}
+        size={size}
+        disableAction={disableAction}
+      />
+    );
   }
 
   if (type === "analog-clock") {
@@ -267,26 +347,48 @@ export function WidgetTile({ widget, compact = false }) {
     const hourDeg = hours * 30 + minutes * 0.5;
     const minDeg = minutes * 6 + seconds * 0.1;
     const secDeg = seconds * 6;
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const shortDate = now.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+
+    const svgClock = (
+      <svg viewBox="0 0 120 120" className="ww-widget-analog-svg" aria-hidden="true">
+        <circle cx="60" cy="60" r="54" className="ww-widget-analog-bg" />
+        {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+          <line
+            key={deg}
+            x1="60"
+            y1="10"
+            x2="60"
+            y2={deg % 90 === 0 ? "17" : "14"}
+            transform={`rotate(${deg} 60 60)`}
+            className="ww-widget-analog-tick"
+          />
+        ))}
+        <line x1="60" y1="60" x2="60" y2="33" transform={`rotate(${hourDeg} 60 60)`} className="ww-widget-analog-hour" />
+        <line x1="60" y1="60" x2="60" y2="20" transform={`rotate(${minDeg} 60 60)`} className="ww-widget-analog-min" />
+        <line x1="60" y1="68" x2="60" y2="16" transform={`rotate(${secDeg} 60 60)`} className="ww-widget-analog-sec" />
+        <circle cx="60" cy="60" r="3.5" className="ww-widget-analog-center" />
+      </svg>
+    );
+
+    if (size === "2x1") {
+      return (
+        <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
+          <div className="ww-widget-wide-row">
+            <div className="ww-widget-wide-analog">{svgClock}</div>
+            <div className="ww-widget-wide-right" style={{ alignItems: "flex-end", flexDirection: "column" }}>
+              <div className={`ww-widget-time ${compact ? "is-compact" : ""}`}>{hh}:{mm}</div>
+              <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>{shortDate}</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
-      <div className={`ww-widget-card ${compact ? "is-compact" : ""}`}>
-        <svg viewBox="0 0 120 120" className="ww-widget-analog-svg" aria-hidden="true">
-          <circle cx="60" cy="60" r="54" className="ww-widget-analog-bg" />
-          {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
-            <line
-              key={deg}
-              x1="60"
-              y1="10"
-              x2="60"
-              y2={deg % 90 === 0 ? "17" : "14"}
-              transform={`rotate(${deg} 60 60)`}
-              className="ww-widget-analog-tick"
-            />
-          ))}
-          <line x1="60" y1="60" x2="60" y2="33" transform={`rotate(${hourDeg} 60 60)`} className="ww-widget-analog-hour" />
-          <line x1="60" y1="60" x2="60" y2="20" transform={`rotate(${minDeg} 60 60)`} className="ww-widget-analog-min" />
-          <line x1="60" y1="68" x2="60" y2="16" transform={`rotate(${secDeg} 60 60)`} className="ww-widget-analog-sec" />
-          <circle cx="60" cy="60" r="3.5" className="ww-widget-analog-center" />
-        </svg>
+      <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
+        {svgClock}
       </div>
     );
   }
@@ -295,45 +397,65 @@ export function WidgetTile({ widget, compact = false }) {
     const weekday = now.toLocaleDateString("nl-NL", { weekday: "long" });
     const month = now.toLocaleDateString("nl-NL", { month: "long" });
     return (
-      <div className={`ww-widget-card ${compact ? "is-compact" : ""}`}>
-        <div className="ww-widget-top">
-          <span className="ww-widget-label is-accent">{SHORT_DAYS[now.getDay()]}</span>
-          <span className="material-symbols-rounded ww-widget-icon">today</span>
-        </div>
-        <div className="ww-widget-bottom">
-          <div className={`ww-widget-date-num ${compact ? "is-compact" : ""}`}>{now.getDate()}</div>
-          <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>
-            {weekday} • {month}
+      <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
+        {size === "2x1" ? (
+          <div className="ww-widget-wide-row">
+            <div className="ww-widget-wide-left">
+              <span className="ww-widget-label is-accent">{SHORT_DAYS[now.getDay()]}</span>
+              <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>
+                {weekday} • {month}
+              </div>
+            </div>
+            <div className={`ww-widget-date-num ${compact ? "is-compact" : ""}`}>{now.getDate()}</div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="ww-widget-top">
+              <span className="ww-widget-label is-accent">{SHORT_DAYS[now.getDay()]}</span>
+              <span className="material-symbols-rounded ww-widget-icon">today</span>
+            </div>
+            <div className="ww-widget-bottom">
+              <div className={`ww-widget-date-num ${compact ? "is-compact" : ""} ${size === "1x1" ? "is-mini" : ""}`}>
+                {now.getDate()}
+              </div>
+              {size !== "1x1" && (
+                <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>
+                  {weekday} • {month}
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
     );
   }
 
   if (type === "weather") {
     return (
-      <div className={`ww-widget-card ${compact ? "is-compact" : ""}`}>
-        <WeatherWidgetContent location={widget?.location || "Amsterdam"} compact={compact} />
+      <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
+        <WeatherWidgetContent location={widget?.location || "Amsterdam"} compact={compact} size={size} />
       </div>
     );
   }
 
   if (type === "calendar") {
     return (
-      <div className={`ww-widget-card ${compact ? "is-compact" : ""}`}>
-        <MiniCalendarContent now={now} />
+      <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
+        <MiniCalendarContent now={now} size={size} />
       </div>
     );
   }
 
   if (type === "note") {
     return (
-      <div className={`ww-widget-card ${compact ? "is-compact" : ""}`}>
+      <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
         <div className="ww-widget-top">
           <span className="ww-widget-label">{widget?.title || "Notitie"}</span>
           <span className="material-symbols-rounded ww-widget-icon">sticky_note_2</span>
         </div>
-        <div className="ww-widget-note-body">{widget?.text || "Geen tekst"}</div>
+        <div className={`ww-widget-note-body ${size === "1x1" ? "is-mini" : ""} ${size === "2x1" ? "is-wide" : ""}`}>
+          {widget?.text || "Geen tekst"}
+        </div>
       </div>
     );
   }
@@ -343,19 +465,40 @@ export function WidgetTile({ widget, compact = false }) {
   const mm = String(now.getMinutes()).padStart(2, "0");
   const ss = String(now.getSeconds()).padStart(2, "0");
   const shortDate = now.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+
+  if (size === "2x1") {
+    return (
+      <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
+        <div className="ww-widget-wide-row">
+          <div className="ww-widget-wide-left">
+            <div className={`ww-widget-time ${compact ? "is-compact" : ""}`}>
+              {hh}:{mm}
+            </div>
+            <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>
+              {shortDate}
+            </div>
+          </div>
+          <span className="ww-widget-sec">{ss}</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`ww-widget-card ${compact ? "is-compact" : ""}`}>
+    <div className={`ww-widget-card ${compact ? "is-compact" : ""} ${sizeClass}`}>
       <div className="ww-widget-top">
         <span className="ww-widget-label">Tijd</span>
         <span className="ww-widget-sec">{ss}</span>
       </div>
       <div className="ww-widget-bottom">
-        <div className={`ww-widget-time ${compact ? "is-compact" : ""}`}>
+        <div className={`ww-widget-time ${compact ? "is-compact" : ""} ${size === "1x1" ? "is-mini" : ""}`}>
           {hh}:{mm}
         </div>
-        <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>
-          {shortDate}
-        </div>
+        {size !== "1x1" && (
+          <div className="ww-widget-sub" style={{ textTransform: "capitalize" }}>
+            {shortDate}
+          </div>
+        )}
       </div>
     </div>
   );

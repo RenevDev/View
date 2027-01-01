@@ -1303,7 +1303,9 @@ function App() {
   const [appMenuOpen, setAppMenuOpen] = useState(false);
   const [appSheetPulling, setAppSheetPulling] = useState(false);
   const appSheetControllerRef = useRef(null);
-  const [appWidgetsEditOpen, setAppWidgetsEditOpen] = useState(false);
+  const [appDrawerEditMode, setAppDrawerEditMode] = useState(false);
+  const [appDrawerSubView, setAppDrawerSubView] = useState(null); // null | "gallery" | { type: "config", widgetId: string }
+  const [galleryWidgetSize, setGalleryWidgetSize] = useState("2x2");
   const [haEntitiesList, setHaEntitiesList] = useState([]);
   const [appDragKey, setAppDragKey] = useState(null);
   const appDragSuppressClickRef = useRef(false);
@@ -1322,17 +1324,35 @@ function App() {
 
   function startAppGridPointerDrag(e, key, currentKeys) {
     if (e.button !== 0 && e.pointerType === "mouse") return;
-    if (e.target.closest("input, textarea, select")) return;
+    if (e.target.closest("input, textarea, select, .app-sheet-remove-badge")) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const pointerId = e.pointerId;
     let moved = false;
     let liveKeys = [...currentKeys];
 
+    let longPressTimer = !appDrawerEditMode
+      ? setTimeout(() => {
+          longPressTimer = null;
+          if (!moved) {
+            appDragSuppressClickRef.current = true;
+            setAppDrawerEditMode(true);
+          }
+        }, 420)
+      : null;
+
+    const clearLongPress = () => {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    };
+
     const onMove = (ev) => {
       if (ev.pointerId !== pointerId) return;
       if (!moved) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 8) return;
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 9) return;
+        clearLongPress();
         moved = true;
         appDragSuppressClickRef.current = true;
         setAppDragKey(key);
@@ -1355,6 +1375,7 @@ function App() {
 
     const onEnd = (ev) => {
       if (ev.type !== "blur" && ev.pointerId !== pointerId) return;
+      clearLongPress();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
@@ -1368,7 +1389,9 @@ function App() {
           appDragSuppressClickRef.current = false;
         }, 40);
       } else {
-        appDragSuppressClickRef.current = false;
+        setTimeout(() => {
+          appDragSuppressClickRef.current = false;
+        }, 40);
       }
     };
 
@@ -1385,7 +1408,7 @@ function App() {
         if (Array.isArray(parsed)) return parsed;
       }
     } catch {}
-    return [{ id: "app-w-clock", type: "clock" }];
+    return [{ id: "app-w-clock", type: "clock", size: "2x2" }];
   });
 
   function saveAppMenuWidgets(next) {
@@ -1396,11 +1419,14 @@ function App() {
   }
 
   useEffect(() => {
-    if (!appMenuOpen) setAppWidgetsEditOpen(false);
+    if (!appMenuOpen) {
+      setAppDrawerEditMode(false);
+      setAppDrawerSubView(null);
+    }
   }, [appMenuOpen]);
 
   useEffect(() => {
-    if (!appWidgetsEditOpen || !isTauriEnv()) return;
+    if (!appDrawerSubView || !isTauriEnv()) return;
     let cancelled = false;
     async function loadHaEntities() {
       try {
@@ -1426,7 +1452,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [appWidgetsEditOpen]);
+  }, [appDrawerSubView]);
 
   useEffect(() => {
     if (!idleReturnSeconds || idleReturnSeconds <= 0) return;
@@ -1454,12 +1480,18 @@ function App() {
     if (!appMenuOpen) return;
     function onKeyDown(e) {
       if (e.key === "Escape") {
-        setAppMenuOpen(false);
+        if (appDrawerSubView) {
+          setAppDrawerSubView(null);
+        } else if (appDrawerEditMode) {
+          setAppDrawerEditMode(false);
+        } else {
+          setAppMenuOpen(false);
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [appMenuOpen]);
+  }, [appMenuOpen, appDrawerEditMode, appDrawerSubView]);
 
   useEffect(() => {
     if (!inlineEditMode || bottomSheetMode) return;
@@ -2783,222 +2815,460 @@ function App() {
           },
         ];
 
+        const configWidget =
+          appDrawerSubView && typeof appDrawerSubView === "object"
+            ? appMenuWidgets.find((w) => w.id === appDrawerSubView.widgetId) || null
+            : null;
+
+        const sheetTitle =
+          appDrawerSubView === "gallery"
+            ? "Widget toevoegen"
+            : configWidget
+              ? "Widget bewerken"
+              : appDrawerEditMode
+                ? "Indeling bewerken"
+                : "Apps";
+
+        const headerAction = appDrawerSubView ? (
+          <button
+            type="button"
+            className="app-sheet-header-pill-btn"
+            onClick={() => setAppDrawerSubView(null)}
+          >
+            <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
+              arrow_back
+            </span>
+            Terug
+          </button>
+        ) : (
+          <div className="app-sheet-header-actions">
+            <button
+              type="button"
+              className="app-sheet-header-icon-btn"
+              title="Widget toevoegen"
+              aria-label="Widget toevoegen"
+              onClick={() => setAppDrawerSubView("gallery")}
+            >
+              <span className="material-symbols-rounded" style={{ fontSize: 20 }}>
+                add
+              </span>
+            </button>
+            {appDrawerEditMode ? (
+              <button
+                type="button"
+                className="app-sheet-header-pill-btn is-primary"
+                onClick={() => setAppDrawerEditMode(false)}
+              >
+                Klaar
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="app-sheet-header-icon-btn"
+                  title="Bewerken"
+                  aria-label="Bewerken"
+                  onClick={() => setAppDrawerEditMode(true)}
+                >
+                  <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
+                    edit
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  title="Sluiten"
+                  aria-label="Sluiten"
+                  onClick={() => setAppMenuOpen(false)}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: "999px",
+                    border: "none",
+                    background: "#141414",
+                    color: "#ffffff",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
+                    close
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+        );
+
         return (
           <BottomSheet
             open={appMenuOpen}
             onOpen={() => setAppMenuOpen(true)}
             onClose={() => setAppMenuOpen(false)}
             swipeControllerRef={appSheetControllerRef}
-            title="Apps"
+            title={sheetTitle}
+            headerAction={headerAction}
             maxWidth={600}
           >
-            {appWidgetsEditOpen ? (
-              <div className="app-sheet-widgets-editor">
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {WIDGET_TYPES.map((wt) => (
-                    <button
-                      key={wt.type}
-                      type="button"
-                      className="weather-test-chip"
-                      style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
-                      onClick={() => {
-                        const nextItem = {
-                          id: `app-w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                          type: wt.type,
-                          ...(wt.type === "weather" ? { location: "Amsterdam" } : {}),
-                          ...(wt.type === "note" ? { title: "Notitie", text: "" } : {}),
-                          ...(wt.type === "ha-action" ? { entityId: "", label: "" } : {}),
-                        };
-                        saveAppMenuWidgets([...appMenuWidgets, nextItem]);
-                      }}
-                    >
-                      <span className="material-symbols-rounded" style={{ fontSize: 16 }}>
-                        {wt.icon}
-                      </span>
-                      + {wt.label}
-                    </button>
-                  ))}
+            {appDrawerSubView === "gallery" ? (
+              <div className="app-widget-gallery">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 13, opacity: 0.72, fontWeight: 500 }}>
+                    Kies een formaat en tik op een widget
+                  </span>
+                  <ChipGroup
+                    options={WIDGET_SIZES}
+                    value={galleryWidgetSize}
+                    onChange={setGalleryWidgetSize}
+                  />
                 </div>
-                {appMenuWidgets.map((w, idx) => {
-                  const meta = WIDGET_TYPES.find((t) => t.type === w.type) || WIDGET_TYPES[0];
-                  const updateW = (patch) =>
-                    saveAppMenuWidgets(
-                      appMenuWidgets.map((item, i) => (i === idx ? { ...item, ...patch } : item))
-                    );
-                  return (
-                    <div key={w.id || idx} className="m3-row" style={{ borderRadius: 14, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                        <span style={{ fontWeight: 600, fontSize: 14 }}>{meta.label}</span>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Verwijderen"
-                          onClick={() => saveAppMenuWidgets(appMenuWidgets.filter((_, i) => i !== idx))}
-                        >
-                          <span className="material-symbols-rounded">delete</span>
-                        </button>
-                      </div>
-                      {w.type === "weather" && (
-                        <input
-                          type="text"
-                          value={w.location || ""}
-                          onChange={(e) => updateW({ location: e.target.value })}
-                          placeholder="Stad (bijv. Amsterdam)"
-                          style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
-                        />
-                      )}
-                      {w.type === "note" && (
-                        <>
-                          <input
-                            type="text"
-                            value={w.title || ""}
-                            onChange={(e) => updateW({ title: e.target.value })}
-                            placeholder="Titel"
-                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
-                          />
-                          <input
-                            type="text"
-                            value={w.text || ""}
-                            onChange={(e) => updateW({ text: e.target.value })}
-                            placeholder="Tekst"
-                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
-                          />
-                        </>
-                      )}
-                      {w.type === "ha-action" && (
-                        <>
-                          {haEntitiesList.length > 0 && (
-                            <select
-                              value={w.entityId || ""}
-                              onChange={(e) => {
-                                const eid = e.target.value;
-                                const found = haEntitiesList.find((s) => s.entity_id === eid);
-                                updateW({
-                                  entityId: eid,
-                                  label: w.label || found?.attributes?.friendly_name || "",
-                                });
-                              }}
-                              style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
-                            >
-                              <option value="">Kies een apparaat of scène…</option>
-                              {haEntitiesList.map((s) => (
-                                <option key={s.entity_id} value={s.entity_id}>
-                                  {s.attributes?.friendly_name || s.entity_id} ({s.entity_id})
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                          <input
-                            type="text"
-                            value={w.entityId || ""}
-                            onChange={(e) => updateW({ entityId: e.target.value })}
-                            placeholder="Of typ entity ID (bijv. light.woonkamer)"
-                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
-                          />
-                          <input
-                            type="text"
-                            value={w.label || ""}
-                            onChange={(e) => updateW({ label: e.target.value })}
-                            placeholder="Naam (optioneel)"
-                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 14 }}
-                          />
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="app-sheet-grid">
-                {(() => {
-                  const defaultEntries = [
-                    ...appMenuWidgets.map((w, idx) => ({
-                      key: `widget:${w.id || idx}`,
-                      kind: "widget",
-                      w,
-                    })),
-                    ...appItems.map((item) => ({
-                      key: `app:${item.id}`,
-                      kind: "app",
-                      item,
-                    })),
-                  ];
-                  const orderMap = new Map(appMenuOrder.map((k, i) => [k, i]));
-                  const gridEntries = [...defaultEntries].sort((a, b) => {
-                    const ai = orderMap.has(a.key) ? orderMap.get(a.key) : 9999;
-                    const bi = orderMap.has(b.key) ? orderMap.get(b.key) : 9999;
-                    return ai - bi;
-                  });
-                  const currentKeys = gridEntries.map((e) => e.key);
-
-                  return gridEntries.map((entry) => {
-                    const isDragging = appDragKey === entry.key;
-                    const dragProps = {
-                      "data-app-grid-key": entry.key,
-                      "data-no-sheet-swipe": "true",
-                      onPointerDown: (e) => startAppGridPointerDrag(e, entry.key, currentKeys),
+                <div className="app-widget-gallery-grid">
+                  {WIDGET_TYPES.map((wt) => {
+                    const previewWidget = {
+                      id: `preview-${wt.type}`,
+                      type: wt.type,
+                      size: galleryWidgetSize,
+                      ...(wt.type === "weather" ? { location: weatherCity || "Amsterdam" } : {}),
+                      ...(wt.type === "note" ? { title: "Notitie", text: "Tik om aan te passen" } : {}),
+                      ...(wt.type === "ha-action" ? { entityId: "", label: "Lamp / Scène" } : {}),
                     };
-
-                    if (entry.kind === "widget") {
-                      return (
-                        <div
-                          key={entry.key}
-                          className={`app-sheet-widget-2x2${isDragging ? " is-dragging" : ""}`}
-                          {...dragProps}
-                        >
-                          <WidgetTile widget={entry.w} compact />
-                        </div>
-                      );
-                    }
-
-                    const { item } = entry;
                     return (
                       <button
-                        key={entry.key}
+                        key={wt.type}
                         type="button"
-                        title={item.label}
-                        aria-label={item.label}
-                        className={`app-sheet-tile${item.active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}`}
+                        className="app-widget-gallery-card"
                         onClick={() => {
-                          if (appDragSuppressClickRef.current) return;
-                          item.onClick();
+                          const nextItem = {
+                            id: `app-w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            type: wt.type,
+                            size: galleryWidgetSize,
+                            ...(wt.type === "weather" ? { location: weatherCity || "Amsterdam" } : {}),
+                            ...(wt.type === "note" ? { title: "Notitie", text: "" } : {}),
+                            ...(wt.type === "ha-action" ? { entityId: "", label: "" } : {}),
+                          };
+                          saveAppMenuWidgets([...appMenuWidgets, nextItem]);
+                          if (wt.type === "weather" || wt.type === "note" || wt.type === "ha-action") {
+                            setAppDrawerSubView({ type: "config", widgetId: nextItem.id });
+                          } else {
+                            setAppDrawerSubView(null);
+                          }
                         }}
-                        {...dragProps}
                       >
-                        <span
-                          className={`app-sheet-tile-circle${item.iconSymbol ? " app-sheet-icon-home" : ""}${item.customApp || (item.storeApp && !item.storeApp.logo) ? " has-custom-app" : ""}`}
-                        >
-                          {item.iconSymbol ? (
-                            <span className="material-symbols-rounded" aria-hidden="true">
-                              {item.iconSymbol}
-                            </span>
-                          ) : item.storeApp ? (
-                            <StoreAppIcon app={item.storeApp} />
-                          ) : item.customApp ? (
-                            <StoreAppIcon app={item.customApp} />
-                          ) : (
-                            <img src={item.logo} alt="" />
-                          )}
-                        </span>
+                        <div className="app-widget-gallery-preview">
+                          <WidgetTile widget={previewWidget} compact disableAction />
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, fontSize: 14 }}>
+                          <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
+                            {wt.icon}
+                          </span>
+                          <span>{wt.label}</span>
+                        </div>
+                        <span style={{ fontSize: 12, opacity: 0.7 }}>{wt.description}</span>
                       </button>
                     );
-                  });
-                })()}
+                  })}
+                </div>
               </div>
+            ) : configWidget ? (
+              (() => {
+                const updateConfigWidget = (patch) => {
+                  saveAppMenuWidgets(
+                    appMenuWidgets.map((item) =>
+                      item.id === configWidget.id ? { ...item, ...patch } : item
+                    )
+                  );
+                };
+                const curSize =
+                  configWidget.size === "1x1" || configWidget.size === "2x1"
+                    ? configWidget.size
+                    : "2x2";
+                const meta =
+                  WIDGET_TYPES.find((t) => t.type === configWidget.type) || WIDGET_TYPES[0];
+                return (
+                  <div className="app-sheet-widgets-editor">
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "center",
+                        padding: "6px 0",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: curSize === "1x1" ? 124 : 260,
+                          height: curSize === "2x2" ? 240 : 120,
+                        }}
+                      >
+                        <WidgetTile widget={configWidget} compact disableAction />
+                      </div>
+                    </div>
+
+                    <SettingsSection title={meta.label}>
+                      <SettingsRow title="Formaat" stacked>
+                        <ChipGroup
+                          options={WIDGET_SIZES}
+                          value={curSize}
+                          onChange={(size) => updateConfigWidget({ size })}
+                        />
+                      </SettingsRow>
+
+                      {configWidget.type === "weather" && (
+                        <SettingsRow title="Stad" stacked>
+                          <input
+                            type="text"
+                            value={configWidget.location || ""}
+                            onChange={(e) => updateConfigWidget({ location: e.target.value })}
+                            placeholder="Stad (bijv. Amsterdam)"
+                            style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 15, width: "100%" }}
+                          />
+                        </SettingsRow>
+                      )}
+
+                      {configWidget.type === "note" && (
+                        <>
+                          <SettingsRow title="Titel" stacked>
+                            <input
+                              type="text"
+                              value={configWidget.title || ""}
+                              onChange={(e) => updateConfigWidget({ title: e.target.value })}
+                              placeholder="Titel"
+                              style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 15, width: "100%" }}
+                            />
+                          </SettingsRow>
+                          <SettingsRow title="Tekst" stacked>
+                            <input
+                              type="text"
+                              value={configWidget.text || ""}
+                              onChange={(e) => updateConfigWidget({ text: e.target.value })}
+                              placeholder="Tekst"
+                              style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 15, width: "100%" }}
+                            />
+                          </SettingsRow>
+                        </>
+                      )}
+
+                      {configWidget.type === "ha-action" && (
+                        <>
+                          {haEntitiesList.length > 0 && (
+                            <SettingsRow title="Apparaat of scène" stacked>
+                              <select
+                                value={configWidget.entityId || ""}
+                                onChange={(e) => {
+                                  const eid = e.target.value;
+                                  const found = haEntitiesList.find((s) => s.entity_id === eid);
+                                  updateConfigWidget({
+                                    entityId: eid,
+                                    label: configWidget.label || found?.attributes?.friendly_name || "",
+                                  });
+                                }}
+                                style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 15, width: "100%" }}
+                              >
+                                <option value="">Kies een apparaat of scène…</option>
+                                {haEntitiesList.map((s) => (
+                                  <option key={s.entity_id} value={s.entity_id}>
+                                    {s.attributes?.friendly_name || s.entity_id} ({s.entity_id})
+                                  </option>
+                                ))}
+                              </select>
+                            </SettingsRow>
+                          )}
+                          <SettingsRow title="Entity ID" stacked>
+                            <input
+                              type="text"
+                              value={configWidget.entityId || ""}
+                              onChange={(e) => updateConfigWidget({ entityId: e.target.value })}
+                              placeholder="Bijv. light.woonkamer"
+                              style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 15, width: "100%" }}
+                            />
+                          </SettingsRow>
+                          <SettingsRow title="Naam (optioneel)" stacked>
+                            <input
+                              type="text"
+                              value={configWidget.label || ""}
+                              onChange={(e) => updateConfigWidget({ label: e.target.value })}
+                              placeholder="Weergavenaam"
+                              style={{ background: "transparent", border: "none", outline: "none", color: "inherit", fontSize: 15, width: "100%" }}
+                            />
+                          </SettingsRow>
+                        </>
+                      )}
+                    </SettingsSection>
+
+                    <div className="app-sheet-footer">
+                      <button
+                        type="button"
+                        className="m3-row-action-btn store-danger-btn"
+                        onClick={() => {
+                          saveAppMenuWidgets(
+                            appMenuWidgets.filter((item) => item.id !== configWidget.id)
+                          );
+                          setAppDrawerSubView(null);
+                        }}
+                      >
+                        Verwijderen
+                      </button>
+                      <button
+                        type="button"
+                        className="m3-row-action-btn store-install-btn"
+                        onClick={() => setAppDrawerSubView(null)}
+                      >
+                        Gereed
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <>
+                <div className={`app-sheet-grid${appDrawerEditMode ? " is-edit-mode" : ""}`}>
+                  {(() => {
+                    const defaultEntries = [
+                      ...appMenuWidgets.map((w, idx) => ({
+                        key: `widget:${w.id || idx}`,
+                        kind: "widget",
+                        w,
+                      })),
+                      ...appItems.map((item) => ({
+                        key: `app:${item.id}`,
+                        kind: "app",
+                        item,
+                      })),
+                    ];
+                    const orderMap = new Map(appMenuOrder.map((k, i) => [k, i]));
+                    const gridEntries = [...defaultEntries].sort((a, b) => {
+                      const ai = orderMap.has(a.key) ? orderMap.get(a.key) : 9999;
+                      const bi = orderMap.has(b.key) ? orderMap.get(b.key) : 9999;
+                      return ai - bi;
+                    });
+                    const currentKeys = gridEntries.map((e) => e.key);
+
+                    return gridEntries.map((entry) => {
+                      const isDragging = appDragKey === entry.key;
+                      const dragProps = {
+                        "data-app-grid-key": entry.key,
+                        "data-no-sheet-swipe": "true",
+                        onPointerDown: (e) => startAppGridPointerDrag(e, entry.key, currentKeys),
+                      };
+
+                      if (entry.kind === "widget") {
+                        const wSize =
+                          entry.w?.size === "1x1" || entry.w?.size === "2x1"
+                            ? entry.w.size
+                            : "2x2";
+                        return (
+                          <div
+                            key={entry.key}
+                            className={`app-sheet-widget-slot app-sheet-widget-${wSize}${isDragging ? " is-dragging" : ""}`}
+                            {...dragProps}
+                          >
+                            <WidgetTile
+                              widget={entry.w}
+                              compact
+                              disableAction={appDrawerEditMode}
+                            />
+                            {appDrawerEditMode && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="app-sheet-remove-badge"
+                                  title="Widget verwijderen"
+                                  aria-label="Widget verwijderen"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    saveAppMenuWidgets(
+                                      appMenuWidgets.filter((item) => item.id !== entry.w.id)
+                                    );
+                                  }}
+                                >
+                                  <span className="material-symbols-rounded" aria-hidden="true">
+                                    remove
+                                  </span>
+                                </button>
+                                <div
+                                  className="app-sheet-widget-edit-overlay"
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label="Widget bewerken"
+                                  onClick={() => {
+                                    if (appDragSuppressClickRef.current) return;
+                                    setAppDrawerSubView({ type: "config", widgetId: entry.w.id });
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      setAppDrawerSubView({ type: "config", widgetId: entry.w.id });
+                                    }
+                                  }}
+                                >
+                                  <span className="app-sheet-widget-edit-chip">
+                                    <span className="material-symbols-rounded" style={{ fontSize: 13 }}>
+                                      tune
+                                    </span>
+                                    {wSize === "1x1" ? "1×1" : wSize === "2x1" ? "2×1" : "2×2"}
+                                  </span>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      const { item } = entry;
+                      return (
+                        <button
+                          key={entry.key}
+                          type="button"
+                          title={item.label}
+                          aria-label={item.label}
+                          className={`app-sheet-tile${item.active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}`}
+                          onClick={() => {
+                            if (appDragSuppressClickRef.current || appDrawerEditMode) return;
+                            item.onClick();
+                          }}
+                          {...dragProps}
+                        >
+                          <span
+                            className={`app-sheet-tile-circle${item.iconSymbol ? " app-sheet-icon-home" : ""}${item.customApp || (item.storeApp && !item.storeApp.logo) ? " has-custom-app" : ""}`}
+                          >
+                            {item.iconSymbol ? (
+                              <span className="material-symbols-rounded" aria-hidden="true">
+                                {item.iconSymbol}
+                              </span>
+                            ) : item.storeApp ? (
+                              <StoreAppIcon app={item.storeApp} />
+                            ) : item.customApp ? (
+                              <StoreAppIcon app={item.customApp} />
+                            ) : (
+                              <img src={item.logo} alt="" />
+                            )}
+                          </span>
+                          <span className="app-sheet-tile-label">{item.label}</span>
+                        </button>
+                      );
+                    });
+                  })()}
+                </div>
+                <div className="app-sheet-footer">
+                  <span style={{ fontSize: 12, opacity: 0.6 }}>
+                    {appDrawerEditMode
+                      ? "Sleep om te verplaatsen • Tik op een widget om aan te passen"
+                      : "Houd ingedrukt om te bewerken of te verplaatsen"}
+                  </span>
+                  <button
+                    type="button"
+                    className="weather-test-chip"
+                    onClick={() => setAppDrawerSubView("gallery")}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                  >
+                    <span className="material-symbols-rounded" style={{ fontSize: 16 }}>
+                      add
+                    </span>
+                    Widget
+                  </button>
+                </div>
+              </>
             )}
-            <div className="app-sheet-footer">
-              <button
-                type="button"
-                className={`weather-test-chip${appWidgetsEditOpen ? " active" : ""}`}
-                onClick={() => setAppWidgetsEditOpen((v) => !v)}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-              >
-                <span className="material-symbols-rounded" style={{ fontSize: 16 }}>
-                  {appWidgetsEditOpen ? "check" : "widgets"}
-                </span>
-                {appWidgetsEditOpen ? "Klaar" : "Widgets"}
-              </button>
-            </div>
           </BottomSheet>
         );
       })()}
