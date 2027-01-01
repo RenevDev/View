@@ -5471,24 +5471,23 @@ body,
   color: inherit;
   font-family: inherit;
   width: 100%;
-  padding: 4px 2px;
+  aspect-ratio: 1 / 1;
+  padding: 0;
   box-sizing: border-box;
-  border-radius: 18px;
+  border-radius: 999px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
+  justify-content: center;
   cursor: pointer;
   position: relative;
 }
 
 .app-sheet-tile-circle {
-  width: 72%;
-  aspect-ratio: 1 / 1;
-  padding: 20%;
+  width: 100%;
+  height: 100%;
+  padding: 24%;
   box-sizing: border-box;
-  border-radius: 26%;
+  border-radius: 999px;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
@@ -5500,17 +5499,6 @@ body,
 
 .app-sheet-tile:active .app-sheet-tile-circle {
   transform: scale(0.94);
-}
-
-.app-sheet-tile-label {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.2;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  opacity: 0.88;
 }
 
 .app-sheet-tile-circle img {

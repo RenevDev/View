@@ -1177,7 +1177,7 @@
 .ww-widget-card.is-size-1x1 {
   aspect-ratio: 1 / 1;
   padding: 11px;
-  border-radius: 18px;
+  border-radius: 24px;
 }
 
 .ww-widget-card.is-size-1x1 .ww-widget-label {
@@ -1203,8 +1203,8 @@
 .ww-widget-card.is-size-2x1 {
   aspect-ratio: auto;
   height: 100%;
-  padding: 12px 16px;
-  border-radius: 20px;
+  padding: 12px 18px;
+  border-radius: 26px;
 }
 
 .ww-widget-note-body.is-wide {

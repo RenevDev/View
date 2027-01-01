@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import BootSplash from "./BootSplash";
 import { SlideBottomSheet } from "./SlideBottomSheet";
-import { BottomSheet } from "./ui";
+import { BottomSheet, ChipGroup, SettingsSection, SettingsRow } from "./ui";
 import {
   HomeAssistantApp,
   HaRoomsSidebar,
@@ -12,7 +12,7 @@ import {
   saveHaHiddenEntities,
 } from "./HomeAssistantApp";
 import { CustomWebApp } from "./CustomWebApp";
-import { WidgetTile, WIDGET_TYPES } from "./templates/WidgetsTemplate";
+import { WidgetTile, WIDGET_TYPES, WIDGET_SIZES } from "./templates/WidgetsTemplate";
 import {
   STORE_APPS,
   STORE_TAB_IDS,
@@ -3243,7 +3243,6 @@ function App() {
                               <img src={item.logo} alt="" />
                             )}
                           </span>
-                          <span className="app-sheet-tile-label">{item.label}</span>
                         </button>
                       );
                     });
