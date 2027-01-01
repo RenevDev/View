@@ -1,6 +1,6 @@
 [package]
 name = "renev-view"
-version = "0.0.7"
+version = "0.0.8"
 description = "Renev View"
 authors = ["RenevDev"]
 edition = "2021"

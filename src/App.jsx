@@ -1303,7 +1303,7 @@ function App() {
   const [appMenuOpen, setAppMenuOpen] = useState(false);
   const [appSheetPulling, setAppSheetPulling] = useState(false);
   const appSheetControllerRef = useRef(null);
-  const [appDrawerEditMode, setAppDrawerEditMode] = useState(false);
+  const [appWidgetContextId, setAppWidgetContextId] = useState(null);
   const [appDrawerSubView, setAppDrawerSubView] = useState(null); // null | "gallery" | { type: "config", widgetId: string }
   const [galleryWidgetSize, setGalleryWidgetSize] = useState("2x2");
   const [haEntitiesList, setHaEntitiesList] = useState([]);
@@ -1474,22 +1474,23 @@ function App() {
 
   function startAppGridPointerDrag(e, draggedItem, placedItems) {
     if (e.button !== 0 && e.pointerType === "mouse") return;
-    if (e.target.closest("input, textarea, select, .app-sheet-remove-badge")) return;
+    if (e.target.closest("input, textarea, select")) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const pointerId = e.pointerId;
     let moved = false;
     let latestTarget = { col: draggedItem.col, row: draggedItem.row };
 
-    let longPressTimer = !appDrawerEditMode
-      ? setTimeout(() => {
-          longPressTimer = null;
-          if (!moved) {
-            appDragSuppressClickRef.current = true;
-            setAppDrawerEditMode(true);
-          }
-        }, 420)
-      : null;
+    let longPressTimer =
+      draggedItem.kind === "widget"
+        ? setTimeout(() => {
+            longPressTimer = null;
+            if (!moved) {
+              appDragSuppressClickRef.current = true;
+              setAppWidgetContextId(draggedItem.widget.id);
+            }
+          }, 420)
+        : null;
 
     const clearLongPress = () => {
       if (longPressTimer) {
@@ -1575,7 +1576,7 @@ function App() {
 
   useEffect(() => {
     if (!appMenuOpen) {
-      setAppDrawerEditMode(false);
+      setAppWidgetContextId(null);
       setAppDrawerSubView(null);
     }
   }, [appMenuOpen]);
@@ -1635,10 +1636,10 @@ function App() {
     if (!appMenuOpen) return;
     function onKeyDown(e) {
       if (e.key === "Escape") {
-        if (appDrawerSubView) {
+        if (appWidgetContextId) {
+          setAppWidgetContextId(null);
+        } else if (appDrawerSubView) {
           setAppDrawerSubView(null);
-        } else if (appDrawerEditMode) {
-          setAppDrawerEditMode(false);
         } else {
           setAppMenuOpen(false);
         }
@@ -1646,7 +1647,7 @@ function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [appMenuOpen, appDrawerEditMode, appDrawerSubView]);
+  }, [appMenuOpen, appWidgetContextId, appDrawerSubView]);
 
   useEffect(() => {
     if (!inlineEditMode || bottomSheetMode) return;
@@ -2980,9 +2981,7 @@ function App() {
             ? "Widget toevoegen"
             : configWidget
               ? "Widget bewerken"
-              : appDrawerEditMode
-                ? "Indeling bewerken"
-                : "Apps";
+              : "Apps";
 
         const headerAction = appDrawerSubView ? (
           <button
@@ -3008,51 +3007,28 @@ function App() {
                 add
               </span>
             </button>
-            {appDrawerEditMode ? (
-              <button
-                type="button"
-                className="app-sheet-header-pill-btn is-primary"
-                onClick={() => setAppDrawerEditMode(false)}
-              >
-                Klaar
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="app-sheet-header-icon-btn"
-                  title="Bewerken"
-                  aria-label="Bewerken"
-                  onClick={() => setAppDrawerEditMode(true)}
-                >
-                  <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
-                    edit
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  title="Sluiten"
-                  aria-label="Sluiten"
-                  onClick={() => setAppMenuOpen(false)}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: "999px",
-                    border: "none",
-                    background: "#141414",
-                    color: "#ffffff",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                  }}
-                >
-                  <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
-                    close
-                  </span>
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              title="Sluiten"
+              aria-label="Sluiten"
+              onClick={() => setAppMenuOpen(false)}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: "999px",
+                border: "none",
+                background: "#141414",
+                color: "#ffffff",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+            >
+              <span className="material-symbols-rounded" style={{ fontSize: 18 }}>
+                close
+              </span>
+            </button>
           </div>
         );
 
@@ -3279,7 +3255,7 @@ function App() {
                 <div
                   ref={appGridRef}
                   data-no-sheet-swipe="true"
-                  className={`app-sheet-grid${appDrawerEditMode ? " is-edit-mode" : ""}`}
+                  className="app-sheet-grid"
                 >
                   {(() => {
                     const defaultEntries = [
@@ -3309,8 +3285,8 @@ function App() {
                       appGridLayout
                     );
                     const totalRows = Math.max(
-                      appDrawerEditMode || appDragKey ? 4 : 1,
-                      maxRow + (appDrawerEditMode || appDragKey ? 1 : 0)
+                      appDragKey ? 4 : 1,
+                      maxRow + (appDragKey ? 1 : 0)
                     );
                     const draggedItem = appDragKey
                       ? placed.find((p) => p.key === appDragKey) || null
@@ -3324,7 +3300,7 @@ function App() {
                             <div
                               key={`empty-${c}-${r}`}
                               aria-hidden="true"
-                              className={`app-sheet-empty-cell${appDrawerEditMode || appDragKey ? " is-visible" : ""}`}
+                              className={`app-sheet-empty-cell${appDragKey ? " is-visible" : ""}`}
                               style={{ gridColumn: c + 1, gridRow: r + 1 }}
                             />
                           );
@@ -3360,6 +3336,7 @@ function App() {
                             "data-app-grid-key": entry.key,
                             "data-no-sheet-swipe": "true",
                             style: gridStyle,
+                            onDragStart: (e) => e.preventDefault(),
                             onPointerDown: (e) => startAppGridPointerDrag(e, entry, placed),
                           };
 
@@ -3371,54 +3348,7 @@ function App() {
                                 className={`app-sheet-widget-slot app-sheet-widget-${wSize}${isDragging ? " is-dragging" : ""}`}
                                 {...dragProps}
                               >
-                                <WidgetTile
-                                  widget={widget}
-                                  compact
-                                  disableAction={appDrawerEditMode}
-                                />
-                                {appDrawerEditMode && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className="app-sheet-remove-badge"
-                                      title="Widget verwijderen"
-                                      aria-label="Widget verwijderen"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        saveAppMenuWidgets(
-                                          appMenuWidgets.filter((item) => item.id !== widget.id)
-                                        );
-                                      }}
-                                    >
-                                      <span className="material-symbols-rounded" aria-hidden="true">
-                                        remove
-                                      </span>
-                                    </button>
-                                    <div
-                                      className="app-sheet-widget-edit-overlay"
-                                      role="button"
-                                      tabIndex={0}
-                                      aria-label="Widget bewerken"
-                                      onClick={() => {
-                                        if (appDragSuppressClickRef.current) return;
-                                        setAppDrawerSubView({ type: "config", widgetId: widget.id });
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Enter" || e.key === " ") {
-                                          e.preventDefault();
-                                          setAppDrawerSubView({ type: "config", widgetId: widget.id });
-                                        }
-                                      }}
-                                    >
-                                      <span className="app-sheet-widget-edit-chip">
-                                        <span className="material-symbols-rounded" style={{ fontSize: 13 }}>
-                                          tune
-                                        </span>
-                                        {wSize === "1x1" ? "1×1" : wSize === "2x1" ? "2×1" : "2×2"}
-                                      </span>
-                                    </div>
-                                  </>
-                                )}
+                                <WidgetTile widget={widget} compact />
                               </div>
                             );
                           }
@@ -3432,7 +3362,7 @@ function App() {
                               aria-label={item.label}
                               className={`app-sheet-tile${item.active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}`}
                               onClick={() => {
-                                if (appDragSuppressClickRef.current || appDrawerEditMode) return;
+                                if (appDragSuppressClickRef.current) return;
                                 item.onClick();
                               }}
                               {...dragProps}
@@ -3449,7 +3379,7 @@ function App() {
                                 ) : item.customApp ? (
                                   <StoreAppIcon app={item.customApp} />
                                 ) : (
-                                  <img src={item.logo} alt="" />
+                                  <img src={item.logo} alt="" draggable={false} />
                                 )}
                               </span>
                             </button>
@@ -3461,9 +3391,7 @@ function App() {
                 </div>
                 <div className="app-sheet-footer">
                   <span style={{ fontSize: 12, opacity: 0.6 }}>
-                    {appDrawerEditMode
-                      ? "Sleep om te verplaatsen • Tik op een widget om aan te passen"
-                      : "Houd ingedrukt om te bewerken of te verplaatsen"}
+                    Sleep naar elke plek • Houd een widget ingedrukt voor opties
                   </span>
                   <button
                     type="button"
@@ -3479,6 +3407,93 @@ function App() {
                 </div>
               </>
             )}
+            {(() => {
+              const ctxWidget = appWidgetContextId
+                ? appMenuWidgets.find((w) => w.id === appWidgetContextId) || null
+                : null;
+              if (!ctxWidget) return null;
+              const ctxMeta =
+                WIDGET_TYPES.find((t) => t.type === ctxWidget.type) || WIDGET_TYPES[0];
+              const ctxSize =
+                ctxWidget.size === "1x1" || ctxWidget.size === "2x1"
+                  ? ctxWidget.size
+                  : "2x2";
+              return (
+                <div
+                  className="app-widget-context-backdrop"
+                  data-no-sheet-swipe="true"
+                  onClick={() => setAppWidgetContextId(null)}
+                >
+                  <div
+                    className="app-widget-context-menu"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="app-widget-context-head">
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                        <span className="material-symbols-rounded" style={{ fontSize: 19 }}>
+                          {ctxMeta.icon}
+                        </span>
+                        {ctxMeta.label}
+                      </span>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Sluiten"
+                        onClick={() => setAppWidgetContextId(null)}
+                      >
+                        <span className="material-symbols-rounded">close</span>
+                      </button>
+                    </div>
+
+                    <div className="app-widget-context-sizes">
+                      {WIDGET_SIZES.map((sz) => (
+                        <button
+                          key={sz.id}
+                          type="button"
+                          className={`app-widget-context-size-btn${ctxSize === sz.id ? " is-active" : ""}`}
+                          onClick={() => {
+                            saveAppMenuWidgets(
+                              appMenuWidgets.map((item) =>
+                                item.id === ctxWidget.id ? { ...item, size: sz.id } : item
+                              )
+                            );
+                          }}
+                        >
+                          {sz.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="app-widget-context-actions">
+                      <button
+                        type="button"
+                        className="app-widget-context-action"
+                        onClick={() => {
+                          setAppWidgetContextId(null);
+                          setAppDrawerSubView({ type: "config", widgetId: ctxWidget.id });
+                        }}
+                      >
+                        <span className="material-symbols-rounded">tune</span>
+                        Widget instellen
+                      </button>
+                      <button
+                        type="button"
+                        className="app-widget-context-action is-danger"
+                        onClick={() => {
+                          saveAppMenuWidgets(
+                            appMenuWidgets.filter((item) => item.id !== ctxWidget.id)
+                          );
+                          setAppWidgetContextId(null);
+                        }}
+                      >
+                        <span className="material-symbols-rounded">delete</span>
+                        Widget verwijderen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </BottomSheet>
         );
       })()}
