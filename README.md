@@ -1,6 +1,6 @@
 # Renev View
 
-**Renev View** (`v0.0.4`) is een smart-display- en desktop-applicatie gebouwd met **React**, **Vite** en **Tauri 2**. De app combineert een aanpasbaar startscherm met pagina's en widgets, een ingebouwde app-store voor web-apps en directe **Home Assistant**-integratie in een frameloos desktopvenster.
+**Renev View** (`v0.0.5`) is een smart-display- en desktop-applicatie gebouwd met **React**, **Vite** en **Tauri 2**. De app combineert een aanpasbaar startscherm met pagina's en widgets, een ingebouwde app-store voor web-apps en directe **Home Assistant**-integratie in een frameloos desktopvenster.
 
 ---
 

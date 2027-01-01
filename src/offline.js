@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-export const APP_VERSION = "0.0.4";
+export const APP_VERSION = "0.0.5";
 export const ONLINE_ORIGIN = "https://online.wachtwijs.app";
 
 const KEY_VERSION = "wachtwijs_offline_version";
